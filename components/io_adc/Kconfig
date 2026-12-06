@@ -1,0 +1,11 @@
+menu "IO ADC Configuration"
+
+    config IO_ADC_VREF_MV
+        int "ADC 参考电压 (mv)"
+        default 1100
+        help
+            ADC 参考电压 (mv), 用于无校准方案时的线性换算 (原始值 -> 电压)。
+            校准方案可用时优先走校准, 该值仅作为回退。不同芯片的标称参考电压
+            略有差异, 可按需调整。
+
+endmenu
