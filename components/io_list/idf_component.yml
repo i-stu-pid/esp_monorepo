@@ -1,0 +1,5 @@
+version: "1.0.0"
+description: "Generic doubly linked list (head/tail + count, void* data)"
+url: "https://github.com/i-stu-pid/esp_monorepo.git"
+dependencies:
+  idf: ">=5.0"

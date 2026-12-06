@@ -1,0 +1,5 @@
+version: "1.0.0"
+description: "Multi-channel sampling with min/max removal and averaging"
+url: "https://github.com/i-stu-pid/esp_monorepo.git"
+dependencies:
+  idf: ">=5.0"

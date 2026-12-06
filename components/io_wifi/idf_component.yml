@@ -1,0 +1,11 @@
+version: "1.0.0"
+description: "ESP32 WiFi driver (STA multi-config auto-reconnect + AP + scan)"
+url: "https://github.com/i-stu-pid/esp_monorepo.git"
+dependencies:
+  idf: ">=5.0"
+  io_nvs:
+    git: https://github.com/i-stu-pid/esp_monorepo.git
+    path: components/io_nvs
+  io_list:
+    git: https://github.com/i-stu-pid/esp_monorepo.git
+    path: components/io_list

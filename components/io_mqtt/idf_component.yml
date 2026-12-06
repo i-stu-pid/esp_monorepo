@@ -1,0 +1,10 @@
+version: "1.0.0"
+description: "ESP32 MQTT client wrapper (config struct, publish/subscribe, LWT, auto-reconnect)"
+url: "https://github.com/i-stu-pid/esp_monorepo.git"
+dependencies:
+  idf: ">=5.0"
+  espressif/mqtt:
+    version: "^1.1.0"
+  io_list:
+    git: https://github.com/i-stu-pid/esp_monorepo.git
+    path: components/io_list

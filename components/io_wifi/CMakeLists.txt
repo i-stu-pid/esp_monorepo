@@ -1,0 +1,15 @@
+idf_component_register(
+    SRCS
+        "io_wifi.c"
+        "io_wifi_sta.c"
+        "io_wifi_ap.c"
+        "io_wifi_scan.c"
+    INCLUDE_DIRS
+        "include"
+    REQUIRES
+        esp_wifi
+        esp_netif
+        esp_event
+        io_nvs
+        io_list
+)

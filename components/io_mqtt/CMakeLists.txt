@@ -1,0 +1,9 @@
+idf_component_register(
+    SRCS
+        "io_mqtt.c"
+    INCLUDE_DIRS
+        "include"
+    REQUIRES
+        espressif__mqtt
+        io_list
+)
