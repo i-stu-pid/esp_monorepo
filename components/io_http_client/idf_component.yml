@@ -1,0 +1,8 @@
+version: "1.0.0"
+description: "ESP32 HTTP client wrapper (open/close/recv, JSON parse, one-call data fetch)"
+url: "https://github.com/i-stu-pid/esp_monorepo.git"
+dependencies:
+  idf: ">=5.4"
+  espressif/cjson:
+    version: "^1.7.19"
+    public: true

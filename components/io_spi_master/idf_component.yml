@@ -1,0 +1,5 @@
+version: "1.0.0"
+description: "ESP32 SPI master driver (host/slave, queue/polling transfer, D/C pin control)"
+url: "https://github.com/i-stu-pid/esp_monorepo.git"
+dependencies:
+  idf: ">=5.4"

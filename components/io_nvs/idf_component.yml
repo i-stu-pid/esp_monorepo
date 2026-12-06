@@ -1,0 +1,5 @@
+version: "1.0.0"
+description: "ESP32 NVS blob store (init/load/save/commit, struct/blob read-write)"
+url: "https://github.com/i-stu-pid/esp_monorepo.git"
+dependencies:
+  idf: ">=5.4"

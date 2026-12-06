@@ -2,4 +2,4 @@ version: "1.0.0"
 description: "ESP32 ADC oneshot driver (ADC unit 1, unified bitwidth/attenuation, auto calibration)"
 url: "https://github.com/i-stu-pid/esp_monorepo.git"
 dependencies:
-  idf: ">=5.0"
+  idf: ">=5.4"

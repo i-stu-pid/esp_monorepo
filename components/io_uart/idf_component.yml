@@ -1,0 +1,5 @@
+version: "1.0.0"
+description: "ESP32 UART driver (event-queue RX, packet timeout/break detection, default config)"
+url: "https://github.com/i-stu-pid/esp_monorepo.git"
+dependencies:
+  idf: ">=5.4"

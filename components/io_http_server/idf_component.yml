@@ -1,0 +1,10 @@
+version: "1.0.0"
+description: "ESP32 HTTP server wrapper (start/stop/uri register, JSON body parse)"
+url: "https://github.com/i-stu-pid/esp_monorepo.git"
+dependencies:
+  idf: ">=5.4"
+  nordesems/esp-captive-portal:
+    version: ">=1.3.0"
+  espressif/cjson:
+    version: "^1.7.19"
+    public: true
