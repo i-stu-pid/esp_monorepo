@@ -1,0 +1,9 @@
+idf_component_register(
+    SRCS
+        "io_pwm.c"
+    INCLUDE_DIRS
+        "include"
+    REQUIRES
+        esp_driver_ledc
+        esp_hw_support
+)
