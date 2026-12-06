@@ -2,4 +2,4 @@ version: "1.0.0"
 description: "ESP32 SNTP"
 url: "https://github.com/i-stu-pid/esp_monorepo.git"
 dependencies:
-  idf: ">=5.0"
+  idf: ">=5.4"
