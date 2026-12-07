@@ -77,5 +77,5 @@ io_wifi_cfg_server_start();
 dependencies:
   io_wifi:
     git: https://github.com/i-stu-pid/esp_monorepo.git
-    path: io_wifi
+    path: components/io_wifi
 ```
