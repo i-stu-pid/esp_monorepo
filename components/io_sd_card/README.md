@@ -21,7 +21,7 @@ io_sd_card_unmount(handle);       // 卸载
 io_sd_card_deinit(handle);        // 释放句柄
 
 // 配置文件服务器
-sd_card_file_server_config_t svr_cfg = IO_SD_CARD_FILE_SERVER_CFG_DEFAULT();
+io_sd_card_file_svr_cfg_t svr_cfg = IO_SD_CARD_FILE_SERVER_CFG_DEFAULT();
 svr_cfg.httpd.task_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
 io_sd_card_file_server_config(&svr_cfg);
 

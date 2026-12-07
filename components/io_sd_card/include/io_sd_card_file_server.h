@@ -32,7 +32,7 @@ typedef struct
     uint8_t captive_portal_en; // 开启强制门户
     uint8_t is_cfg;            // 配置情况 (内部使用)
     uint8_t reserved[2];       // 保留
-} sd_card_file_server_config_t;
+} io_sd_card_file_svr_cfg_t;
 
 //------------------------------------全局变量------------------------------------
 
@@ -61,7 +61,7 @@ typedef struct
 
 // 配置
 // cfg: [in] 配置 (=NULL, 默认参数)
-extern void io_sd_card_file_server_config(sd_card_file_server_config_t *cfg);
+extern void io_sd_card_file_server_config(io_sd_card_file_svr_cfg_t *cfg);
 
 // 启动文件服务器
 // return: =ESP_OK, 执行成功; =ESP_ERR_INVALID_STATE, sd 卡未挂载
@@ -74,5 +74,8 @@ extern esp_err_t io_sd_card_file_server_stop(void);
 // 是否运行中
 // return: =true, 运行中
 extern bool sd_card_file_server_is_running(void);
+
+// 获取配置参数
+extern const io_sd_card_file_svr_cfg_t *io_sd_card_file_server_get_cfg(void);
 
 #endif //_IO_SD_CARD_FILE_SERVER_H_

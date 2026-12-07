@@ -29,8 +29,8 @@ static const char *TAG = "wifi_cfg_svr";
 // 运行参数
 static struct
 {
-    io_wifi_cfg_server_config_t cfg; // http 配置
-    httpd_handle_t server;           // http 服务器句柄
+    io_wifi_cfg_svr_cfg_t cfg; // http 配置
+    httpd_handle_t server;     // http 服务器句柄
 } self = {0};
 
 // 构建系统自动生成的符号, 用于访问嵌入的 HTML 文件
@@ -338,7 +338,7 @@ static esp_err_t http_post_msg(httpd_req_t *req)
 }
 
 // 配置
-void io_wifi_cfg_server_config(io_wifi_cfg_server_config_t *cfg)
+void io_wifi_cfg_server_config(io_wifi_cfg_svr_cfg_t *cfg)
 {
     if (cfg)
     {
@@ -347,7 +347,7 @@ void io_wifi_cfg_server_config(io_wifi_cfg_server_config_t *cfg)
     }
     else if (!self.cfg.is_cfg)
     {
-        io_wifi_cfg_server_config_t cfg_default = IO_WIFI_CFG_SERVER_DEFAULT_CONFIG();
+        io_wifi_cfg_svr_cfg_t cfg_default = IO_WIFI_CFG_SERVER_DEFAULT_CONFIG();
         self.cfg = cfg_default;
         self.cfg.is_cfg = true;
     }
@@ -415,4 +415,10 @@ esp_err_t io_wifi_cfg_server_stop(void)
 bool io_wifi_cfg_server_is_running(void)
 {
     return self.server ? true : false;
+}
+
+// 获取配置参数
+const io_wifi_cfg_svr_cfg_t *io_wifi_cfg_server_get_cfg(void)
+{
+    return &(self.cfg);
 }

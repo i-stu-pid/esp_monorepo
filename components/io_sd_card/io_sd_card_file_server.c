@@ -65,8 +65,8 @@ static const char *TAG = "file_server";
 
 static struct
 {
-    sd_card_file_server_config_t cfg; // 配置
-    httpd_handle_t server;            // 服务器句柄
+    io_sd_card_file_svr_cfg_t cfg; // 配置
+    httpd_handle_t server;         // 服务器句柄
 } self = {0};
 
 //------------------------------------声明------------------------------------
@@ -1380,7 +1380,7 @@ static esp_err_t http_post_move(httpd_req_t *req)
 }
 
 // 配置
-void io_sd_card_file_server_config(sd_card_file_server_config_t *cfg)
+void io_sd_card_file_server_config(io_sd_card_file_svr_cfg_t *cfg)
 {
     if (cfg)
     {
@@ -1389,7 +1389,7 @@ void io_sd_card_file_server_config(sd_card_file_server_config_t *cfg)
     }
     else if (!self.cfg.is_cfg)
     {
-        sd_card_file_server_config_t cfg_default = IO_SD_CARD_FILE_SERVER_CFG_DEFAULT();
+        io_sd_card_file_svr_cfg_t cfg_default = IO_SD_CARD_FILE_SERVER_CFG_DEFAULT();
         self.cfg = cfg_default;
         self.cfg.is_cfg = true;
     }
@@ -1459,4 +1459,10 @@ esp_err_t io_sd_card_file_server_stop(void)
 bool sd_card_file_server_is_running(void)
 {
     return self.server ? true : false;
+}
+
+// 获取配置参数
+const io_sd_card_file_svr_cfg_t *io_sd_card_file_server_get_cfg(void)
+{
+    return &(self.cfg);
 }

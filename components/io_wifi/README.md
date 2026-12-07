@@ -28,7 +28,7 @@ io_wifi_save_to_flash();
 io_wifi_start(WIFI_MODE_STA);
 
 // 5. 配置服务器
-io_wifi_cfg_server_config_t svr_cfg = IO_WIFI_CFG_SERVER_DEFAULT_CONFIG();
+io_wifi_cfg_svr_cfg_t svr_cfg = IO_WIFI_CFG_SERVER_DEFAULT_CONFIG();
 svr_cfg.httpd.task_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
 io_wifi_cfg_server_config(&svr_cfg);
 
