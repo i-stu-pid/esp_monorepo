@@ -1,7 +1,10 @@
 # io_wifi
 
 ## 功能
-esp32 wifi 驱动，可独立导入。sta 模式连接路由器（多组配置轮询 + 自动重连），ap 模式创建热点（支持 ap+sta 桥接）。配置通过 `io_wifi_cfg_t` 传入，不再使用 Kconfig。
+esp32 wifi 驱动，可独立导入
+sta 模式连接路由器（多组配置轮询 + 自动重连）
+ap 模式创建热点（支持 ap+sta 桥接）
+内置配网网页服务器（扫描 wifi + 切 AP + 网页配置）
 
 ## 如何使用
 ```c
@@ -23,6 +26,14 @@ io_wifi_save_to_flash();
 
 // 4. 启动 sta
 io_wifi_start(WIFI_MODE_STA);
+
+// 5. 配置服务器
+io_wifi_cfg_server_config_t svr_cfg = IO_WIFI_CFG_SERVER_DEFAULT_CONFIG();
+svr_cfg.httpd.task_caps = MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT;
+io_wifi_cfg_server_config(&svr_cfg);
+
+// 6. 启动配置服务器
+io_wifi_cfg_server_start();
 ```
 
 ## 配置项 (io_wifi_cfg_t)
@@ -50,14 +61,21 @@ io_wifi_start(WIFI_MODE_STA);
 - 需先调用 `io_wifi_init` 初始化底层。
 - 路由器信息通过 `io_wifi_sta_update_info` 设置，可持久化到 flash（`io_nvs`）。
 
+## 配网网页服务器 (wifi_cfg_server)
+
+配网网页服务器已集成到本组件：
+
+- 开启后通过 `io_wifi_cfg_server_start()` / `io_wifi_cfg_server_stop()` / `io_wifi_cfg_server_is_running()` 使用。
+
 ## 依赖
 - ESP-IDF `esp_wifi` / `esp_netif` / `esp_event`
 - `io_nvs`（配置持久化）、`io_list`（回调链表）
+- 开启配网服务器时额外依赖 `io_http_server`、`json`
 
 ## 导入 (idf_component.yml)
 ```yaml
 dependencies:
   io_wifi:
     git: https://github.com/i-stu-pid/esp_monorepo.git
-    path: components/io_wifi
+    path: io_wifi
 ```

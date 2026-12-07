@@ -1,0 +1,8 @@
+version: "1.0.0"
+description: "LED PWM driver (on/off/fade/twinkle/breathing/custom sequence)"
+url: "https://github.com/i-stu-pid/esp_monorepo.git"
+dependencies:
+  idf: ">=5.4"
+  io_pwm:
+    git: ssh://git@github.com/i-stu-pid/esp_monorepo.git
+    path: components/io_pwm

@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>ESP32 WiFi 配置</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:#f5f7fa;color:#1a1d24;font-size:15px;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+svg{display:block}
+
+/* ============ 容器 ============ */
+.app{
+  max-width:560px;margin:0 auto;min-height:100vh;
+  background:#fff;display:flex;flex-direction:column;
+  box-shadow:0 0 40px rgba(20,40,80,.06);
+}
+
+/* ============ 顶栏 ============ */
+.topbar{
+  position:sticky;top:0;z-index:20;
+  background:rgba(255,255,255,.96);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  border-bottom:1px solid #eef1f5;
+}
+.nav-row{display:flex;align-items:center;gap:6px;padding:14px 16px}
+.path{
+  flex:1;min-width:0;font-size:17px;font-weight:600;letter-spacing:.2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+
+/* ============ 表单 ============ */
+.form{flex:1;padding:18px 16px 28px}
+
+.field{display:block;margin-bottom:13px}
+.field>span{display:block;font-size:12.5px;color:#9aa3b0;margin-bottom:6px}
+.field input{
+  width:100%;padding:12px 14px;border-radius:13px;
+  border:1px solid #e8ecf2;background:#f7f9fc;
+  font-size:15px;font-family:inherit;color:#1a1d24;outline:none;
+  transition:.15s;
+}
+.field input:focus{border-color:#4a82ff;background:#fff;box-shadow:0 0 0 3px rgba(74,130,255,.11)}
+.field input:disabled{background:#f1f3f7;color:#8d97a6}
+
+/* ============ 配置分组 ============ */
+.cfg-item{
+  margin-bottom:16px;padding:14px;
+  border:1px solid #eef1f5;border-radius:14px;background:#fbfcfe;
+}
+.cfg-head{
+  margin-bottom:12px;font-size:14px;font-weight:600;color:#2b3240;
+  display:flex;align-items:center;gap:8px;
+}
+.cfg-head .name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cfg-head .tag{
+  font-size:11px;font-weight:600;color:#4a82ff;background:#eef4ff;
+  padding:2px 8px;border-radius:6px;flex:none;
+}
+.cfg-head .cfg-btn{
+  flex:none;border:0;border-radius:9px;padding:6px 12px;
+  font-size:13px;font-family:inherit;font-weight:600;cursor:pointer;
+  background:#eef4ff;color:#4a82ff;transition:background .15s;
+}
+.cfg-head .cfg-btn:active{background:#dce8ff}
+.cfg-head .cfg-btn.del{background:#ffeff0;color:#f5484d}
+.cfg-head .cfg-btn.del:active{background:#ffe1e2}
+.cfg-head .cfg-btn:disabled{opacity:.38;cursor:not-allowed}
+.cfg-item .field:last-child{margin-bottom:0}
+
+/* ============ 添加按钮 ============ */
+.add-btn{
+  display:block;width:100%;padding:13px;border:1px dashed #c7d4ea;border-radius:13px;
+  background:#fbfcfe;color:#4a82ff;font-size:14px;font-family:inherit;font-weight:600;
+  cursor:pointer;margin-bottom:16px;transition:background .15s;
+}
+.add-btn:active{background:#eef4ff}
+
+/* ============ 扫描列表 ============ */
+.scan-box{
+  margin:6px 0 16px;padding:14px;
+  border:1px solid #eef1f5;border-radius:13px;
+  background:#fbfcfe;max-height:220px;overflow-y:auto;
+}
+.scan-box .scan-title{
+  margin:0 0 10px;font-size:12.5px;color:#9aa3b0;
+}
+.scan-box ul{margin:0;padding:0;list-style:none}
+.scan-box li{
+  display:flex;align-items:center;gap:10px;
+  padding:10px 11px;border-radius:10px;cursor:pointer;
+  font-size:14px;color:#2b3240;
+  transition:background .15s;
+}
+.scan-box li .wi{color:#94a3b8;display:flex;align-items:center;flex:none}
+.scan-box li .wi svg{width:17px;height:17px}
+.scan-box li:active{background:#eef4ff;color:#4a82ff}
+.scan-box li:active .wi{color:#4a82ff}
+
+/* ============ 按钮 ============ */
+.ops-row{display:flex;gap:8px;margin-top:18px}
+.op{
+  flex:1;min-width:0;display:flex;align-items:center;justify-content:center;
+  padding:13px 6px;border:0;border-radius:13px;background:#f4f6fa;color:#2b3240;
+  font-size:15px;font-family:inherit;font-weight:600;cursor:pointer;
+  white-space:nowrap;transition:background .15s,transform .1s;
+}
+.op:active{background:#e8edf6;transform:scale(.98)}
+.op.primary{background:#4a82ff;color:#fff;box-shadow:0 4px 12px rgba(74,130,255,.28)}
+.op.primary:active{background:#245ce6}
+.op:disabled{opacity:.5;cursor:not-allowed}
+
+/* ============ Toast ============ */
+.toasts{
+  position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(28px + env(safe-area-inset-bottom));
+  z-index:80;display:flex;flex-direction:column;gap:8px;
+  align-items:center;pointer-events:none;width:100%;padding:0 20px;
+}
+.toast{
+  background:rgba(26,29,36,.93);color:#fff;
+  font-size:13.5px;padding:10px 18px;border-radius:99px;
+  max-width:100%;text-align:center;
+  animation:toastIn .22s ease;
+  box-shadow:0 8px 22px rgba(15,30,60,.22);
+}
+@keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <header class="topbar">
+    <div class="nav-row">
+      <div class="path">WiFi 配置</div>
+    </div>
+  </header>
+
+  <main class="form">
+    <form id="data_form" novalidate>
+      <div id="wifi_cfg_list"></div>
+
+      <div class="scan-box" id="wifi_list_container"></div>
+
+      <div class="ops-row">
+        <button type="submit" class="op primary" id="btn_submit">提交改动</button>
+        <button type="button" class="op" id="btn_restart">忽略本次改动</button>
+      </div>
+    </form>
+  </main>
+</div>
+
+<div class="toasts" id="toasts"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  const $ = (id) => document.getElementById(id);
+  const config_list = $('wifi_cfg_list');
+  const wifi_list = $('wifi_list_container');
+  const btn_submit = $('btn_submit');
+  const btn_restart = $('btn_restart');
+  const form = $('data_form');
+
+  let groupMax = 1;        // 最多可配置组数 (来自后端)
+  let lastChangedIdx = 0;  // 最后一次改动/优先连接的组索引
+  let editingIdx = -1;     // 当前正在编辑的组索引
+  let groups = [];         // [{ssid, pswd}]
+
+  /* -------------------- 图标 -------------------- */
+  const WIFI_ICON =
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" ' +
+    'stroke-linecap="round" stroke-linejoin="round">' +
+    '<path d="M5 12.55a11 11 0 0 1 14.08 0"/>' +
+    '<path d="M1.42 9a16 16 0 0 1 21.16 0"/>' +
+    '<path d="M8.53 16.11a6 6 0 0 1 6.95 0"/>' +
+    '<line x1="12" y1="20" x2="12.01" y2="20"/></svg>';
+
+  /* -------------------- 工具函数 -------------------- */
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c =>
+    ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const toSafeString = v => (v === undefined || v === null) ? '' : String(v);
+
+  function toast(msg, ms = 2200) {
+    const el = document.createElement('div');
+    el.className = 'toast';
+    el.textContent = msg;
+    $('toasts').appendChild(el);
+    setTimeout(() => {
+      el.style.transition = 'opacity .3s';
+      el.style.opacity = '0';
+      setTimeout(() => el.remove(), 320);
+    }, ms);
+  }
+
+  function setBusy(busy) {
+    btn_submit.disabled = busy;
+    btn_restart.disabled = busy;
+  }
+
+  async function postJson(url, payload) {
+    const resp = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload),
+    });
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    return resp;
+  }
+
+  /* -------------------- 配置组渲染 -------------------- */
+  function render() {
+    config_list.innerHTML = '';
+
+    groups.forEach((g, i) => {
+      const editing = (i === editingIdx);
+      const item = document.createElement('div');
+      item.className = 'cfg-item';
+      const name = i === 0
+        ? '主 WiFi <span class="tag">主</span>'
+        : 'WiFi ' + (i + 1);
+      item.innerHTML =
+        `<div class="cfg-head">
+          <span class="name">${name}</span>
+          <button type="button" class="cfg-btn edit" data-i="${i}">${editing ? '保存' : '修改'}</button>
+          <button type="button" class="cfg-btn del" data-i="${i}" ${groups.length <= 1 ? 'disabled' : ''}>删除</button>
+        </div>` +
+        `<label class="field"><span>名称</span>
+          <input type="text" maxlength="32" autocomplete="off" spellcheck="false" placeholder="WiFi SSID" value="${esc(g.ssid)}" ${editing ? '' : 'disabled'}></label>` +
+        `<label class="field"><span>密码</span>
+          <input type="text" maxlength="64" autocomplete="off" spellcheck="false" placeholder="WiFi 密码" value="${esc(g.pswd)}" ${editing ? '' : 'disabled'}></label>`;
+      config_list.appendChild(item);
+    });
+
+    // 添加按钮
+    if (groups.length < groupMax) {
+      const addBtn = document.createElement('button');
+      addBtn.type = 'button';
+      addBtn.className = 'add-btn';
+      addBtn.id = 'btn_add';
+      addBtn.textContent = '+ 添加 WiFi';
+      config_list.appendChild(addBtn);
+    }
+
+    bindEvents();
+  }
+
+  function bindEvents() {
+    config_list.querySelectorAll('.cfg-btn.edit').forEach(btn => {
+      btn.onclick = () => {
+        const i = +btn.dataset.i;
+        if (editingIdx === i) {
+          saveGroup(i);        // 保存
+        } else {
+          editingIdx = i;      // 进入编辑
+          render();
+        }
+      };
+    });
+    config_list.querySelectorAll('.cfg-btn.del').forEach(btn => {
+      btn.onclick = () => deleteGroup(+btn.dataset.i);
+    });
+    const addBtn = config_list.querySelector('#btn_add');
+    if (addBtn) addBtn.onclick = addGroup;
+  }
+
+  function saveGroup(i) {
+    const items = config_list.querySelectorAll('.cfg-item');
+    const inputs = items[i].querySelectorAll('input');
+    groups[i].ssid = inputs[0].value.trim();
+    groups[i].pswd = inputs[1].value;
+    lastChangedIdx = i;   // 记录最后改动
+    editingIdx = -1;
+    render();
+    toast('已保存');
+  }
+
+  function deleteGroup(i) {
+    if (groups.length <= 1) {
+      toast('至少保留 1 组');
+      return;
+    }
+    groups.splice(i, 1);
+    if (lastChangedIdx >= groups.length) lastChangedIdx = groups.length - 1;
+    editingIdx = -1;
+    render();
+  }
+
+  function addGroup() {
+    if (groups.length >= groupMax) {
+      toast('最多配置 ' + groupMax + ' 组');
+      return;
+    }
+    groups.push({ ssid: '', pswd: '' });
+    lastChangedIdx = groups.length - 1;
+    editingIdx = groups.length - 1;  // 新组直接进入编辑
+    render();
+  }
+
+  /* -------------------- 拉取配置 -------------------- */
+  async function fetchConfig() {
+    try {
+      const resp = await fetch('/api/get_config', { cache: 'no-store' });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const data = await resp.json();
+
+      groupMax = data?.wifi?.group_max ?? 1;
+      lastChangedIdx = 0;
+      const sta_list = data?.wifi?.sta_list ?? [];
+      // 只保留已配置(非空)的组
+      groups = sta_list
+        .filter(s => s && String(s.ssid || '').trim())
+        .map(s => ({ ssid: String(s.ssid || ''), pswd: String(s.pswd || '') }));
+      if (groups.length === 0) {
+        groups = [{ ssid: '', pswd: '' }];
+      }
+      editingIdx = -1;
+      render();
+      renderScanList(data?.wifi?.scan);
+    } catch (e) {
+      console.error('获取配置失败', e);
+      groups = [{ ssid: '', pswd: '' }];
+      render();
+      renderScanList(null);
+    }
+  }
+
+  /* -------------------- 渲染扫描列表 -------------------- */
+  function renderScanList(scan) {
+    wifi_list.innerHTML = '';
+
+    const title = document.createElement('p');
+    title.className = 'scan-title';
+    const list = scan?.ssid_list;
+
+    if (Array.isArray(list) && list.length > 0) {
+      title.textContent = '当前可连接的 2.4G 频段 WiFi（点击填入）：';
+      wifi_list.appendChild(title);
+
+      const ul = document.createElement('ul');
+      list.forEach((ssid) => {
+        if (!ssid) return;
+        const li = document.createElement('li');
+        const icon = document.createElement('span');
+        icon.className = 'wi';
+        icon.innerHTML = WIFI_ICON;
+        const name = document.createElement('span');
+        name.textContent = ssid;
+        li.appendChild(icon);
+        li.appendChild(name);
+        li.addEventListener('click', () => fillSsid(ssid));
+        ul.appendChild(li);
+      });
+      wifi_list.appendChild(ul);
+    } else {
+      title.textContent = scan?.info || '扫描附近的 WiFi 失败，请手动输入';
+      wifi_list.appendChild(title);
+    }
+  }
+
+  // 填入当前正在编辑的组, 否则填入第一个空组
+  function fillSsid(ssid) {
+    let target = editingIdx;
+    if (target < 0) {
+      target = groups.findIndex(g => !String(g.ssid || '').trim());
+      if (target < 0) target = groups.length - 1;
+    }
+    groups[target].ssid = ssid;
+    groups[target].pswd = '';
+    lastChangedIdx = target;
+    editingIdx = target;
+    render();
+    const inputs = config_list.querySelectorAll('.cfg-item')[target].querySelectorAll('input');
+    if (inputs[1]) setTimeout(() => { try { inputs[1].focus(); } catch (e) {} }, 120);
+  }
+
+  /* -------------------- 提交改动 -------------------- */
+  async function submitConfig(event) {
+    event.preventDefault();
+
+    const sta_list = groups.map(g => ({
+      ssid: toSafeString(String(g.ssid || '').trim()),
+      pswd: toSafeString(g.pswd),
+    }));
+
+    // 至少主组要有名称
+    if (!sta_list.length || !sta_list[0].ssid) {
+      toast('请输入主 WiFi 名称');
+      return;
+    }
+
+    const payload = { wifi: { sta_list, changed_idx: lastChangedIdx } };
+
+    setBusy(true);
+    try {
+      await postJson('/api/post_config', payload);
+      toast('改动已提交，设备即将重启');
+    } catch (e) {
+      console.error('提交改动失败', e);
+      toast('提交改动失败');
+      setBusy(false);
+    }
+  }
+
+  /* -------------------- 忽略本次改动 -------------------- */
+  async function sendRestart() {
+    setBusy(true);
+    try {
+      await postJson('/api/post_msg', { msg: 'restart' });
+      toast('已忽略本次改动，设备即将重启');
+    } catch (e) {
+      console.error('发送消息失败', e);
+      toast('发送消息失败');
+      setBusy(false);
+    }
+  }
+
+  /* -------------------- 事件绑定 -------------------- */
+  form.addEventListener('submit', submitConfig);
+  btn_restart.addEventListener('click', sendRestart);
+  window.addEventListener('load', fetchConfig);
+})();
+</script>
+</body>
+</html>

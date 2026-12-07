@@ -1,0 +1,9 @@
+idf_component_register(
+    SRCS
+        "io_led.c"
+        "io_led_driver.c"
+    INCLUDE_DIRS
+        "include"
+    REQUIRES
+        io_pwm
+)

@@ -4,12 +4,18 @@ idf_component_register(
         "io_wifi_sta.c"
         "io_wifi_ap.c"
         "io_wifi_scan.c"
+        "io_wifi_cfg_server.c"
     INCLUDE_DIRS
         "include"
+    EMBED_FILES
+        "io_wifi_cfg.html"
     REQUIRES
+        esp_common
         esp_wifi
         esp_netif
         esp_event
         io_nvs
         io_list
+        io_http_server
+        espressif__cjson
 )

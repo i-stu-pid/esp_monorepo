@@ -1,0 +1,14 @@
+version: "1.0.0"
+description: "ESP32 SD card driver (FATFS + listen + USB MSC + optional file server)"
+url: "https://github.com/i-stu-pid/esp_monorepo.git"
+dependencies:
+  idf: ">=5.4"
+  espressif/esp_tinyusb:
+    version: "^3.0.1"
+    public: true
+  espressif/cjson:
+    version: "^1.7.19"
+    public: true
+  io_http_server:
+    git: ssh://git@github.com/i-stu-pid/esp_monorepo.git
+    path: components/io_http_server

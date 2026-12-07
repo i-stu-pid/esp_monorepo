@@ -1,0 +1,9 @@
+dependencies:
+  io_adc:
+    git: ssh://git@github.com/i-stu-pid/esp_monorepo.git
+    path: components/io_adc
+    version: main
+  io_sample:
+    git: ssh://git@github.com/i-stu-pid/esp_monorepo.git
+    path: components/io_sample
+    version: main

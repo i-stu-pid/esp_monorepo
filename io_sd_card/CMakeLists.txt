@@ -1,0 +1,20 @@
+idf_component_register(
+    SRCS
+        "io_sd_card.c"
+        "io_sd_card_listen.c"
+        "io_sd_card_usb_msc.c"
+        "io_sd_card_file_server.c"
+    INCLUDE_DIRS
+        "include"
+    EMBED_FILES
+        "io_sd_card_file_server.html"
+    REQUIRES
+        esp_common
+        fatfs
+        sdmmc
+        esp_driver_sdmmc
+        esp_driver_sdspi
+        esp_tinyusb
+        io_http_server
+        espressif__cjson
+)

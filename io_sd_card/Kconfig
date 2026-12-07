@@ -1,0 +1,23 @@
+# sd卡驱动配置
+
+menu "IO SD Card Configuration"
+
+    config IO_SD_CARD_MAX_FILES
+        int "最大同时打开文件数"
+        default 5
+        help
+            文件服务器并发访问时建议调大。
+
+    config SD_CARD_FILE_SERVER_UPLOAD_CHUNK
+        int "上传/下载分块大小 (字节)"
+        default 4096
+        help
+            分块读写缓冲区大小, 影响内存占用与吞吐。
+
+    config SD_CARD_FILE_SERVER_MAX_PATH_LEN
+        int "最大路径长度 (字节)"
+        default 256
+        help
+            客户端传入的相对路径最大长度, 用于防止路径过长。
+
+endmenu

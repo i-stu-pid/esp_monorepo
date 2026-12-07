@@ -1,0 +1,1132 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<title>ESP32 文件管理</title>
+<style>
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;padding:0}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"PingFang SC","Hiragino Sans GB","Microsoft YaHei",sans-serif;
+  background:#f5f7fa;color:#1a1d24;font-size:15px;
+  -webkit-font-smoothing:antialiased;
+  min-height:100vh;
+}
+svg{display:block}
+
+/* ============ 容器 ============ */
+.app{
+  max-width:560px;margin:0 auto;min-height:100vh;
+  background:#fff;display:flex;flex-direction:column;
+  box-shadow:0 0 40px rgba(20,40,80,.06);
+}
+
+/* ============ 顶栏 ============ */
+.topbar{
+  position:sticky;top:0;z-index:20;
+  background:rgba(255,255,255,.96);
+  -webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px);
+  border-bottom:1px solid #eef1f5;
+}
+.nav-row{display:flex;align-items:center;gap:6px;padding:8px 10px 2px}
+.back-btn{
+  width:38px;height:38px;flex:none;border:0;background:transparent;
+  color:#1a1d24;cursor:pointer;border-radius:11px;
+  display:grid;place-items:center;padding:0;transition:background .15s;
+}
+.back-btn svg{width:24px;height:24px}
+.back-btn:active{background:#f0f3f8}
+.back-btn:disabled{opacity:.22}
+.path{
+  flex:1;min-width:0;font-size:17px;font-weight:600;letter-spacing:.2px;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+.ops-row{display:flex;gap:7px;padding:6px 10px 11px}
+.op{
+  flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:5px;
+  padding:9px 6px;border:0;border-radius:12px;background:#f4f6fa;color:#2b3240;
+  font-size:13px;font-family:inherit;font-weight:500;cursor:pointer;
+  white-space:nowrap;transition:background .15s,transform .1s;
+}
+.op .oi{display:flex;align-items:center;justify-content:center;flex:none}
+.op .oi svg{width:15px;height:15px}
+.op:active{background:#e8edf6;transform:scale(.97)}
+.op.primary{background:#4a82ff;color:#fff;box-shadow:0 4px 12px rgba(74,130,255,.28)}
+.op.primary:active{background:#245ce6}
+
+/* ============ 列表 ============ */
+.list{flex:1;padding-bottom:24px}
+body.has-sel .list{padding-bottom:calc(96px + env(safe-area-inset-bottom))}
+
+.row{
+  display:flex;align-items:center;gap:10px;
+  padding:11px 12px 11px 14px;
+  border-bottom:1px solid #f3f5f9;
+  cursor:pointer;transition:background .14s;
+}
+.row:active{background:#f7f9fc}
+.row.selected{background:#eef4ff}
+.row.selected:active{background:#e4ecff}
+
+.cb{
+  width:18px;height:18px;flex:none;margin:0;
+  accent-color:#4a82ff;cursor:pointer;
+}
+.ico{
+  width:40px;height:40px;flex:none;border-radius:12px;
+  display:grid;place-items:center;
+  background:#f4f6fa;color:#94a3b8;
+}
+.ico svg{width:21px;height:21px}
+.ico.dir{background:#eef3fb;color:#6d8bb4}
+.info{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.nm{
+  font-size:15px;line-height:1.32;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.row.dir .nm{font-weight:600}
+.sub{font-size:12px;color:#9aa3b0;line-height:1.2}
+.more{
+  width:38px;height:38px;flex:none;border:0;background:transparent;
+  border-radius:11px;color:#9aa3b0;
+  cursor:pointer;display:grid;place-items:center;padding:0;
+  transition:background .15s,color .15s;
+}
+.more svg{width:19px;height:19px}
+.more:active{background:#eef1f6;color:#4a82ff}
+
+/* ============ 空状态 ============ */
+.empty{padding:70px 24px;text-align:center;color:#9aa3b0}
+.empty .big{
+  width:64px;height:64px;margin:0 auto 16px;color:#d3dae4;
+}
+.empty .big svg{width:100%;height:100%}
+.empty p{margin:5px 0;font-size:14px}
+.empty p.sub{font-size:12.5px;opacity:.8}
+
+/* ============ 多选底部栏 ============ */
+.selbar{
+  position:fixed;left:0;right:0;bottom:0;z-index:55;
+  max-width:560px;margin:0 auto;
+  background:#fff;border-top:1px solid #eef1f5;
+  display:flex;align-items:center;gap:8px;
+  padding:10px 12px calc(10px + env(safe-area-inset-bottom));
+  box-shadow:0 -6px 24px rgba(20,40,80,.08);
+  animation:up .2s ease;
+}
+.selbar[hidden]{display:none}
+@keyframes up{from{transform:translateY(100%)}to{transform:none}}
+
+.sel-cancel{
+  width:34px;height:34px;flex:none;border:0;background:#f4f6fa;border-radius:10px;
+  color:#5b6676;cursor:pointer;display:grid;place-items:center;padding:0;
+}
+.sel-cancel svg{width:16px;height:16px}
+.sel-cancel:active{background:#e8edf6}
+.sel-count{flex:1;font-size:13px;color:#6b7583;white-space:nowrap}
+.sel-acts{display:flex;gap:6px}
+.act{
+  border:0;background:#f4f6fa;border-radius:10px;padding:9px 12px;
+  font-size:13.5px;font-family:inherit;font-weight:500;color:#2b3240;
+  cursor:pointer;white-space:nowrap;transition:background .15s;
+}
+.act:active{background:#e8edf6}
+.act.danger{background:#ffeff0;color:#f5484d}
+.act.danger:active{background:#ffe1e2}
+.act:disabled{opacity:.38}
+
+/* ============ 底部弹出层 ============ */
+.sheet-mask{
+  position:fixed;inset:0;z-index:60;
+  background:rgba(15,22,40,.4);
+  display:flex;align-items:flex-end;justify-content:center;
+  animation:fade .2s ease;
+}
+.sheet-mask[hidden]{display:none}
+@keyframes fade{from{opacity:0}to{opacity:1}}
+
+.sheet{
+  width:100%;max-width:560px;background:#fff;
+  border-radius:20px 20px 0 0;
+  padding:6px 0 calc(6px + env(safe-area-inset-bottom));
+  max-height:85vh;overflow:auto;
+  animation:slideUp .26s cubic-bezier(.2,.85,.3,1);
+}
+@keyframes slideUp{from{transform:translateY(100%)}to{transform:none}}
+
+.sheet-title{
+  padding:16px 20px 12px;text-align:center;
+  font-size:13px;color:#9aa3b0;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  border-bottom:1px solid #f4f6fa;
+}
+.sheet-act{
+  display:flex;align-items:center;gap:14px;
+  padding:15px 22px;font-size:15.5px;cursor:pointer;
+  border-bottom:1px solid #f7f9fc;transition:background .15s;
+}
+.sheet-act:active{background:#f7f9fc}
+.sheet-act.danger{color:#f5484d}
+.sheet-act .si{
+  width:26px;height:26px;flex:none;
+  display:flex;align-items:center;justify-content:center;
+  color:#6b7890;
+}
+.sheet-act .si svg{width:19px;height:19px}
+.sheet-act.danger .si{color:#f5484d}
+.sheet-act .check{margin-left:auto;color:#4a82ff;display:flex;align-items:center}
+.sheet-act .check svg{width:18px;height:18px}
+.sheet-cancel{
+  display:block;width:100%;padding:15px;border:0;background:#fff;
+  font-size:15.5px;font-family:inherit;font-weight:600;color:#5b6676;
+  cursor:pointer;border-top:8px solid #f5f7fa;
+}
+.sheet-cancel:active{background:#f7f9fc}
+
+/* ============ 对话框 ============ */
+.dlg-head{
+  padding:18px 20px 14px;text-align:center;
+  font-size:16px;font-weight:600;color:#1a1d24;
+}
+.dlg-body{padding:2px 20px 6px;font-size:14px;color:#4b5563}
+.dlg-foot{
+  display:flex;gap:10px;
+  padding:14px 20px calc(18px + env(safe-area-inset-bottom));
+}
+.btn2{
+  flex:1;padding:13px;border-radius:13px;border:0;
+  font-size:15px;font-family:inherit;font-weight:600;
+  background:#f4f6fa;color:#2b3240;cursor:pointer;transition:.15s;
+}
+.btn2:active{transform:scale(.98)}
+.btn2.primary{background:#4a82ff;color:#fff}
+.btn2.danger{background:#f5484d;color:#fff}
+.btn2:disabled{opacity:.5}
+
+.field{display:block;margin-bottom:13px}
+.field>span{display:block;font-size:12.5px;color:#9aa3b0;margin-bottom:6px}
+.field input{
+  width:100%;padding:12px 14px;border-radius:13px;
+  border:1px solid #e8ecf2;background:#f7f9fc;
+  font-size:15px;font-family:inherit;color:#1a1d24;outline:none;
+  transition:.15s;
+}
+.field input:focus{border-color:#4a82ff;background:#fff;box-shadow:0 0 0 3px rgba(74,130,255,.11)}
+.field input[readonly]{background:#f1f3f7;color:#8d97a6}
+
+.hint{font-size:13px;color:#8d97a6;line-height:1.6;margin:0 0 12px}
+
+.del-list{
+  list-style:none;margin:0;padding:0;
+  max-height:180px;overflow:auto;
+  border:1px solid #eef1f5;border-radius:13px;
+}
+.del-list li{
+  padding:10px 14px;font-size:13.5px;display:flex;gap:9px;align-items:center;
+  border-bottom:1px solid #f4f6fa;
+}
+.del-list li:last-child{border-bottom:0}
+.del-list li .di{color:#94a3b8;display:flex;align-items:center;flex:none}
+.del-list li .di svg{width:17px;height:17px}
+.del-list li span:last-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* ============ 移动选择器 ============ */
+.mv-path{
+  display:flex;gap:3px;flex-wrap:wrap;
+  margin-bottom:10px;font-size:13px;
+}
+.mv-crumb{
+  border:0;background:transparent;color:#8d97a6;
+  font-size:13px;font-family:inherit;padding:4px 8px;
+  border-radius:8px;cursor:pointer;
+}
+.mv-crumb.current{background:#eef4ff;color:#4a82ff;font-weight:600}
+.mv-sep{color:#cbd5e1;display:flex;align-items:center}
+.mv-list{
+  border:1px solid #eef1f5;border-radius:13px;
+  max-height:230px;overflow:auto;background:#fbfcfe;
+}
+.mv-item{
+  display:flex;align-items:center;gap:10px;
+  padding:12px 15px;font-size:14px;cursor:pointer;
+  border-bottom:1px solid #f4f6fa;transition:background .15s;
+}
+.mv-item:last-child{border-bottom:0}
+.mv-item:active{background:#eef4ff}
+.mv-item .mi{color:#6d8bb4;display:flex;align-items:center;flex:none}
+.mv-item .mi svg{width:19px;height:19px}
+.mv-empty{padding:30px;text-align:center;color:#9aa3b0;font-size:13px}
+
+/* ============ Toast ============ */
+.toasts{
+  position:fixed;left:50%;transform:translateX(-50%);
+  bottom:calc(28px + env(safe-area-inset-bottom));
+  z-index:80;display:flex;flex-direction:column;gap:8px;
+  align-items:center;pointer-events:none;width:100%;padding:0 20px;
+}
+.toast{
+  background:rgba(26,29,36,.93);color:#fff;
+  font-size:13.5px;padding:10px 18px;border-radius:99px;
+  max-width:100%;text-align:center;
+  animation:toastIn .22s ease;
+  box-shadow:0 8px 22px rgba(15,30,60,.22);
+}
+@keyframes toastIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+/* ============ 上传进度条 ============ */
+.upload-progress{
+  position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);
+  z-index:90;width:82%;max-width:420px;
+  background:#fff;border-radius:16px;
+  padding:18px 20px;box-shadow:0 12px 40px rgba(15,30,60,.2);
+  animation:fade .2s ease;
+}
+.upload-progress[hidden]{display:none}
+.up-label{
+  font-size:14px;color:#2b3240;font-weight:500;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-bottom:12px;
+}
+.up-bar{height:7px;background:#eef1f5;border-radius:4px;overflow:hidden}
+.up-fill{height:100%;width:0;background:#4a82ff;border-radius:4px;transition:width .15s}
+.up-pct{font-size:12px;color:#9aa3b0;margin-top:7px;text-align:right}
+</style>
+</head>
+<body>
+
+<div class="app">
+  <!-- ===== 顶栏 ===== -->
+  <header class="topbar">
+    <div class="nav-row">
+      <button class="back-btn" id="btnBack" aria-label="返回上一级" title="返回上一级">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1"
+             stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>
+      </button>
+      <div class="path" id="pathText">根目录</div>
+    </div>
+    <div class="ops-row">
+      <button class="op primary" id="btnUpload" title="上传文件到当前文件夹">
+        <span class="oi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5"/><path d="M6 11l6-6 6 6"/></svg>
+        </span>上传
+      </button>
+      <button class="op" id="btnMkdir" title="在当前文件夹新建文件夹">
+        <span class="oi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+               stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14"/><path d="M5 12h14"/></svg>
+        </span>新建
+      </button>
+      <button class="op" id="btnRefresh" title="重新读取当前文件夹">
+        <span class="oi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20 11a8 8 0 1 0-2.3 6.3"/><path d="M20 5v6h-6"/></svg>
+        </span>刷新
+      </button>
+      <button class="op" id="btnSort" title="选择排序方式">
+        <span class="oi">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"
+               stroke-linecap="round" stroke-linejoin="round">
+            <path d="M7 4v16"/><path d="M4 7l3-3 3 3"/>
+            <path d="M17 20V4"/><path d="M14 17l3 3 3-3"/></svg>
+        </span>排序
+      </button>
+    </div>
+  </header>
+
+  <!-- ===== 文件列表 ===== -->
+  <main class="list" id="list"></main>
+</div>
+
+<!-- ===== 多选底部操作栏 ===== -->
+<div class="selbar" id="selbar" hidden>
+  <button class="sel-cancel" id="selCancel" aria-label="取消选择" title="取消选择">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"
+         stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg>
+  </button>
+  <span class="sel-count" id="selCount">已选 0 项</span>
+  <div class="sel-acts">
+    <button class="act" id="selMove" title="移动选中的项目">移动</button>
+    <button class="act" id="selDownload" title="下载选中的文件">下载</button>
+    <button class="act danger" id="selDelete" title="删除选中的项目">删除</button>
+  </div>
+</div>
+
+<!-- ===== 底部弹出层 ===== -->
+<div class="sheet-mask" id="sheetMask" hidden>
+  <div class="sheet" id="sheet"></div>
+</div>
+
+<!-- ===== 提示条 ===== -->
+<div class="toasts" id="toasts"></div>
+
+<!-- ===== 上传进度条 ===== -->
+<div class="upload-progress" id="uploadProgress" hidden>
+  <div class="up-label" id="upLabel">正在上传…</div>
+  <div class="up-bar"><div class="up-fill" id="upFill"></div></div>
+  <div class="up-pct" id="upPct">0%</div>
+</div>
+
+<!-- ===== 隐藏文件选择框 ===== -->
+<input type="file" id="fileInput" multiple hidden title="选择要上传的文件">
+
+<script>
+/* ============================================================
+   ESP32 文件服务器 · 手机端界面
+   ------------------------------------------------------------
+   后端接口约定（ESPAsyncWebServer + SD / LittleFS）：
+
+     GET  /api/list?path=/            -> [{name,isDir,size,mtime}]
+     POST /api/mkdir                  {path}
+     POST /api/rename                 {path, newName}
+     POST /api/delete                 {paths:[...]}
+     POST /api/move                   {paths:[...], dest:"/dir"}
+     POST /api/upload?path=/          multipart/form-data，字段名 file
+     GET  /api/download?path=/a.txt   -> 文件流
+     GET  /api/space                  -> {used,total}
+
+   部署到 ESP32 时，把 USE_MOCK 改为 false 即可。
+   ============================================================ */
+
+const USE_MOCK = false;      // ← 部署时改为 false
+const API = '/api';
+
+/* ---------------- 单色线条图标（Feather 风格） ---------------- */
+const S = (inner, w = 1.8) =>
+  `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}"
+        stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+
+const ICON = {
+  folder: S('<path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H9l1.8 2h8.7A1.5 1.5 0 0 1 21 9.5v8A1.5 1.5 0 0 1 19.5 19h-15A1.5 1.5 0 0 1 3 17.5v-10z"/>', 1.7),
+  file:   S('<path d="M13.5 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8.5L13.5 3z"/><path d="M13.5 3v5.5H19"/>', 1.7),
+  open:   S('<path d="M5 12h14"/><path d="M13 6l6 6-6 6"/>'),
+  download:S('<path d="M12 5v14"/><path d="M6 13l6 6 6-6"/>'),
+  edit:   S('<path d="M4 20h4l10-10a2.1 2.1 0 0 0-3-3L5 17v3z"/><path d="M13.5 6.5l3 3"/>', 1.7),
+  move:   S('<path d="M4 7h9"/><path d="M9 4l4 3-4 3"/><path d="M20 17h-9"/><path d="M15 14l-4 3 4 3"/>'),
+  trash:  S('<path d="M4 7h16"/><path d="M9 7V5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/><path d="M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12"/>', 1.7),
+  clock:  S('<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>'),
+  text:   S('<path d="M5 6h14"/><path d="M12 6v13"/>'),
+  check:  S('<path d="M5 12.5l4.5 4.5L19 7"/>', 2.3)
+};
+
+/* ---------------- 工具函数 ---------------- */
+const $  = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const esc = s => String(s).replace(/[&<>"']/g, c =>
+  ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const parentOf  = p => { if (p === '/') return '/'; const i = p.lastIndexOf('/'); return i <= 0 ? '/' : p.slice(0, i); };
+const basename  = p => p.slice(p.lastIndexOf('/') + 1);
+const joinPath  = (dir, name) => dir === '/' ? '/' + name : dir + '/' + name;
+const isSubPath = (child, parent) =>
+  parent === '/' ? child !== '/' : (child === parent || child.startsWith(parent + '/'));
+
+function fmtSize(n){
+  if (n == null) return '—';
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+  return (n / 1048576).toFixed(2) + ' MB';
+}
+function fmtTime(t){
+  if (!t) return '—';
+  const d = new Date(t < 1e12 ? t * 1000 : t);
+  const p = x => String(x).padStart(2, '0');
+  return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/* ---------------- 模拟文件系统（仅预览） ---------------- */
+const mockFS = new Map();
+(function seed(){
+  const now = Date.now(), H = 3600e3, D = 86400e3;
+  [
+    ['/index.html',            4096,  now - 2*H],
+    ['/config.json',            768,  now - 3*D],
+    ['/logo.png',             15234,  now - 6*D],
+    ['/firmware.bin',        986112,  now - 12*H],
+    ['/docs',                  null,  now - 5*D],
+    ['/docs/使用说明.txt',       2145,  now - 5*D],
+    ['/docs/接线图.png',        88213,  now - 4*D],
+    ['/docs/数据手册.pdf',    1523712,  now - 20*D],
+    ['/images',                null,  now - 9*D],
+    ['/images/效果图.jpg',     421312,  now - 9*D],
+    ['/images/草图.png',        65211,  now - 9*D],
+    ['/images/素材',            null,  now - 9*D],
+    ['/images/素材/图标.svg',     3204,  now - 9*D],
+    ['/logs',                  null,  now - 1*D],
+    ['/logs/boot.log',          1536,  now - 1*D]
+  ].forEach(([p, size, mtime]) =>
+    mockFS.set(p, { isDir: size === null, size: size || 0, mtime }));
+})();
+
+function mockList(dir){
+  const out = [];
+  for (const [p, m] of mockFS){
+    if (p === dir) continue;
+    if (parentOf(p) === dir){
+      out.push({ name: basename(p), path: p, isDir: m.isDir, size: m.size, mtime: m.mtime });
+    }
+  }
+  return out;
+}
+
+/* ---------------- API 层 ---------------- */
+async function apiList(path){
+  if (USE_MOCK){ await sleep(80); return mockList(path); }
+  const res = await fetch(`${API}/list?path=${encodeURIComponent(path)}`);
+  if (!res.ok) throw new Error('读取目录失败（' + res.status + '）');
+  const data = await res.json();
+  const arr = Array.isArray(data) ? data : (data.items || []);
+  return arr.map(it => ({
+    name: it.name,
+    path: it.path || joinPath(path, it.name),
+    isDir: !!it.isDir,
+    size: it.size || 0,
+    mtime: it.mtime || 0
+  }));
+}
+
+async function apiMkdir(path){
+  if (USE_MOCK){
+    await sleep(70);
+    if (mockFS.has(path)) throw new Error('同名文件夹已存在');
+    mockFS.set(path, { isDir: true, size: 0, mtime: Date.now() });
+    return;
+  }
+  const res = await fetch(`${API}/mkdir`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path })
+  });
+  if (!res.ok) throw new Error('创建文件夹失败');
+}
+
+async function apiRename(path, newName){
+  if (USE_MOCK){
+    await sleep(70);
+    const target = joinPath(parentOf(path), newName);
+    if (mockFS.has(target)) throw new Error('该名称已存在');
+    const meta = mockFS.get(path);
+    if (!meta) throw new Error('项目不存在');
+    mockFS.delete(path);
+    mockFS.set(target, { ...meta, mtime: Date.now() });
+    for (const [p, m] of [...mockFS]){
+      if (p.startsWith(path + '/')){
+        mockFS.delete(p);
+        mockFS.set(target + p.slice(path.length), m);
+      }
+    }
+    return;
+  }
+  const res = await fetch(`${API}/rename`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path, newName })
+  });
+  if (!res.ok) throw new Error('重命名失败');
+}
+
+async function apiDelete(paths){
+  if (USE_MOCK){
+    await sleep(80);
+    for (const p of paths){
+      mockFS.delete(p);
+      for (const [q] of [...mockFS]) if (q.startsWith(p + '/')) mockFS.delete(q);
+    }
+    return;
+  }
+  const res = await fetch(`${API}/delete`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paths })
+  });
+  if (!res.ok) throw new Error('删除失败');
+}
+
+async function apiMove(paths, dest){
+  if (USE_MOCK){
+    await sleep(80);
+    for (const p of paths){
+      const target = joinPath(dest, basename(p));
+      if (target === p) continue;
+      if (mockFS.has(target)) throw new Error('目标位置已存在：' + basename(p));
+      const meta = mockFS.get(p);
+      if (!meta) continue;
+      mockFS.delete(p);
+      mockFS.set(target, { ...meta, mtime: Date.now() });
+      for (const [q, m] of [...mockFS]){
+        if (q.startsWith(p + '/')){
+          mockFS.delete(q);
+          mockFS.set(target + q.slice(p.length), m);
+        }
+      }
+    }
+    return;
+  }
+  const res = await fetch(`${API}/move`, {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ paths, dest })
+  });
+  if (!res.ok) throw new Error('移动失败');
+}
+
+async function apiSpace(){
+  if (USE_MOCK){
+    let used = 0;
+    for (const [, m] of mockFS) if (!m.isDir) used += m.size;
+    return { used, total: 4 * 1024 * 1024 };
+  }
+  const res = await fetch(`${API}/space`);
+  if (!res.ok) throw new Error('读取容量失败');
+  return res.json();
+}
+
+/* ---------------- 状态 ---------------- */
+const state = {
+  cwd: '/',
+  items: [],
+  selected: new Set(),
+  sortBy: 'name'      // 'name' | 'time'
+};
+
+/* ---------------- 渲染 ---------------- */
+function render(){
+  renderHeader();
+  renderList();
+  renderSelbar();
+}
+
+function renderHeader(){
+  const parts = state.cwd.split('/').filter(Boolean);
+  $('#pathText').textContent = parts.length ? parts[parts.length - 1] : '根目录';
+  $('#pathText').title = state.cwd;
+  $('#btnBack').disabled = state.cwd === '/';
+}
+
+function sortItems(items, by){
+  return [...items].sort((a, b) => {
+    if (a.isDir !== b.isDir) return a.isDir ? -1 : 1;
+    if (by === 'time') return (b.mtime || 0) - (a.mtime || 0);
+    return a.name.localeCompare(b.name, 'zh-Hans-CN');
+  });
+}
+
+function rowHTML(it){
+  const sel = state.selected.has(it.path);
+  const sub = it.isDir ? '文件夹' : fmtSize(it.size);
+  return `<div class="row ${it.isDir ? 'dir' : ''} ${sel ? 'selected' : ''}" data-path="${esc(it.path)}">
+    <input type="checkbox" class="cb" ${sel ? 'checked' : ''} aria-label="选择 ${esc(it.name)}">
+    <div class="ico ${it.isDir ? 'dir' : 'file'}">${it.isDir ? ICON.folder : ICON.file}</div>
+    <div class="info">
+      <div class="nm">${esc(it.name)}</div>
+      <div class="sub">${esc(sub)}</div>
+    </div>
+    <button class="more" aria-label="更多操作" title="更多操作">${ICON.more || ''}
+      <svg viewBox="0 0 24 24" fill="currentColor">
+        <circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>
+      </svg>
+    </button>
+  </div>`;
+}
+
+function renderList(){
+  const list = $('#list');
+  if (!state.items.length){
+    list.innerHTML = `<div class="empty">
+      <div class="big">${ICON.folder}</div>
+      <p>这里还没有文件</p>
+      <p class="sub">点上方「上传」添加文件，或「新建」创建文件夹</p>
+    </div>`;
+    return;
+  }
+  list.innerHTML = sortItems(state.items, state.sortBy).map(rowHTML).join('');
+}
+
+function renderSelbar(){
+  const n = state.selected.size;
+  const bar = $('#selbar');
+  if (!n){
+    bar.hidden = true;
+    document.body.classList.remove('has-sel');
+    return;
+  }
+  bar.hidden = false;
+  document.body.classList.add('has-sel');
+  $('#selCount').textContent = `已选 ${n} 项`;
+
+  const items = [...state.selected]
+    .map(p => state.items.find(i => i.path === p))
+    .filter(Boolean);
+  const allFiles = items.length > 0 && items.every(i => !i.isDir);
+
+  $('#selDownload').disabled = !allFiles;
+  $('#selMove').disabled = !items.length;
+  $('#selDelete').disabled = !items.length;
+}
+
+/* ---------------- 数据刷新 ---------------- */
+async function refresh(){
+  try{
+    const items = await apiList(state.cwd);
+    state.items = items;
+    const valid = new Set(items.map(i => i.path));
+    [...state.selected].forEach(p => { if (!valid.has(p)) state.selected.delete(p); });
+    render();
+  }catch(e){
+    state.items = [];
+    render();
+    toast(e.message);
+  }
+}
+
+function openDir(path){
+  state.cwd = path;
+  state.selected.clear();
+  refresh();
+}
+
+/* ---------------- 选择逻辑 ---------------- */
+function toggleSelect(path, on){
+  if (on) state.selected.add(path); else state.selected.delete(path);
+  const row = $$('.row').find(r => r.dataset.path === path);
+  if (row){
+    row.classList.toggle('selected', on);
+    const cb = row.querySelector('.cb');
+    if (cb) cb.checked = on;
+  }
+  renderSelbar();
+}
+
+/* ---------------- 列表事件 ---------------- */
+$('#list').addEventListener('click', e => {
+  const row = e.target.closest('.row');
+  if (!row) return;
+  const path = row.dataset.path;
+  const item = state.items.find(i => i.path === path);
+  if (!item) return;
+
+  if (e.target.closest('.cb')){
+    toggleSelect(path, !state.selected.has(path));
+    return;
+  }
+  if (e.target.closest('.more')){
+    openItemSheet(item);
+    return;
+  }
+  if (state.selected.size > 0){
+    toggleSelect(path, !state.selected.has(path));
+    return;
+  }
+  if (item.isDir) openDir(item.path);
+  else openItemSheet(item);
+});
+
+/* ---------------- 顶栏事件 ---------------- */
+$('#btnBack').onclick = () => {
+  if (state.cwd === '/') return;
+  openDir(parentOf(state.cwd));
+};
+$('#btnUpload').onclick  = () => $('#fileInput').click();
+$('#btnMkdir').onclick   = openMkdirDialog;
+$('#btnRefresh').onclick = () => { refresh(); toast('已刷新'); };
+$('#btnSort').onclick    = openSortSheet;
+
+$('#fileInput').onchange = e => { uploadFiles(e.target.files); e.target.value = ''; };
+
+/* ---------------- 多选栏事件 ---------------- */
+$('#selCancel').onclick = () => {
+  state.selected.clear();
+  render();
+};
+$('#selMove').onclick     = () => openMoveDialog([...state.selected]);
+$('#selDownload').onclick = () => {
+  [...state.selected].forEach((p, i) => {
+    const it = state.items.find(x => x.path === p);
+    if (it && !it.isDir) setTimeout(() => downloadFile(it), i * 300);
+  });
+};
+$('#selDelete').onclick   = () => openDeleteDialog([...state.selected]);
+
+/* ============================================================
+   底部弹出层基础
+   ============================================================ */
+const sheetMask = $('#sheetMask');
+const sheetEl   = $('#sheet');
+
+function openSheet(innerHTML, onMount){
+  sheetEl.innerHTML = innerHTML;
+  sheetMask.hidden = false;
+  if (onMount) onMount();
+}
+function closeSheet(){
+  sheetMask.hidden = true;
+  sheetEl.innerHTML = '';
+}
+sheetMask.addEventListener('click', e => { if (e.target === sheetMask) closeSheet(); });
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !sheetMask.hidden) closeSheet();
+  if (e.key === 'Enter' && !sheetMask.hidden){
+    const ok = sheetEl.querySelector('#dlgOk');
+    if (ok){ e.preventDefault(); ok.click(); }
+  }
+});
+
+/* ============================================================
+   单项操作菜单（文件名后的“⋯”）
+   ============================================================ */
+function openItemSheet(item){
+  const acts = [];
+
+  if (item.isDir){
+    acts.push({ icon: ICON.open, label: '打开', fn: () => { closeSheet(); openDir(item.path); } });
+  } else {
+    acts.push({ icon: ICON.download, label: '下载', fn: () => { closeSheet(); downloadFile(item); } });
+  }
+  acts.push({ icon: ICON.edit, label: '重命名', fn: () => { closeSheet(); openRenameDialog(item); } });
+  acts.push({ icon: ICON.move, label: '移动',  fn: () => { closeSheet(); openMoveDialog([item.path]); } });
+  acts.push({ icon: ICON.trash, label: '删除', danger: true, fn: () => { closeSheet(); openDeleteDialog([item.path]); } });
+
+  const html = `
+    <div class="sheet-title">${esc(item.name)}</div>
+    ${acts.map((a, i) => `
+      <div class="sheet-act ${a.danger ? 'danger' : ''}" data-i="${i}">
+        <span class="si">${a.icon}</span><span>${a.label}</span>
+      </div>`).join('')}
+    <button class="sheet-cancel" id="sheetCancel">取消</button>
+  `;
+
+  openSheet(html, () => {
+    sheetEl.querySelectorAll('.sheet-act').forEach(el => {
+      el.onclick = () => acts[+el.dataset.i].fn();
+    });
+    sheetEl.querySelector('#sheetCancel').onclick = closeSheet;
+  });
+}
+
+/* ============================================================
+   排序菜单
+   ============================================================ */
+function openSortSheet(){
+  const opts = [
+    { key: 'name', icon: ICON.text,  label: '按名称排序' },
+    { key: 'time', icon: ICON.clock, label: '按修改时间排序' }
+  ];
+  const html = `
+    <div class="sheet-title">排序方式</div>
+    ${opts.map(o => `
+      <div class="sheet-act" data-key="${o.key}">
+        <span class="si">${o.icon}</span>
+        <span>${o.label}</span>
+        <span class="check">${state.sortBy === o.key ? ICON.check : ''}</span>
+      </div>`).join('')}
+    <button class="sheet-cancel" id="sheetCancel">取消</button>
+  `;
+  openSheet(html, () => {
+    sheetEl.querySelectorAll('.sheet-act').forEach(el => {
+      el.onclick = () => {
+        state.sortBy = el.dataset.key;
+        closeSheet();
+        render();
+        toast(state.sortBy === 'name' ? '已按名称排序' : '已按修改时间排序');
+      };
+    });
+    sheetEl.querySelector('#sheetCancel').onclick = closeSheet;
+  });
+}
+
+/* ============================================================
+   通用对话框
+   ============================================================ */
+function openDialog(opts){
+  const html = `
+    <div class="dlg-head">${esc(opts.title)}</div>
+    <div class="dlg-body">${opts.body}</div>
+    <div class="dlg-foot">
+      <button class="btn2" id="dlgCancel">取消</button>
+      <button class="btn2 ${opts.danger ? 'danger' : 'primary'}" id="dlgOk">${esc(opts.okText || '确定')}</button>
+    </div>
+  `;
+
+  openSheet(html, () => {
+    sheetEl.querySelector('#dlgCancel').onclick = closeSheet;
+
+    const okBtn = sheetEl.querySelector('#dlgOk');
+    okBtn.onclick = async () => {
+      if (okBtn.disabled) return;
+      okBtn.disabled = true;
+      try{
+        const r = await opts.onOk();
+        if (r !== false) closeSheet();
+      }catch(err){
+        toast(err.message);
+      }finally{
+        okBtn.disabled = false;
+      }
+    };
+
+    if (opts.onMount) opts.onMount();
+
+    const inp = sheetEl.querySelector('input:not([readonly])');
+    if (inp) setTimeout(() => { try{ inp.focus(); inp.select(); }catch(e){} }, 120);
+  });
+}
+
+/* ============================================================
+   下载
+   ============================================================ */
+function downloadFile(it){
+  if (USE_MOCK){ toast(`预览模式：真实环境将下载「${it.name}」`); return; }
+  const a = document.createElement('a');
+  a.href = `${API}/download?path=${encodeURIComponent(it.path)}`;
+  a.download = it.name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+}
+
+/* ============================================================
+   重命名
+   ============================================================ */
+function openRenameDialog(it){
+  openDialog({
+    title: '重命名',
+    body: `
+      <label class="field"><span>所在位置</span>
+        <input value="${esc(parentOf(it.path))}" readonly></label>
+      <label class="field"><span>新名称</span>
+        <input id="rnInput" value="${esc(it.name)}" placeholder="请输入新名称"></label>
+    `,
+    okText: '保存',
+    onOk: async () => {
+      const v = sheetEl.querySelector('#rnInput').value.trim();
+      if (!v){ toast('名称不能为空'); return false; }
+      if (v.includes('/')){ toast('名称不能包含 / 符号'); return false; }
+      if (v === it.name) return true;
+      await apiRename(it.path, v);
+      toast('已重命名');
+      state.selected.clear();
+      refresh();
+    }
+  });
+}
+
+/* ============================================================
+   新建文件夹
+   ============================================================ */
+function openMkdirDialog(){
+  openDialog({
+    title: '新建文件夹',
+    body: `
+      <label class="field"><span>创建位置</span>
+        <input value="${esc(state.cwd)}" readonly></label>
+      <label class="field"><span>文件夹名称</span>
+        <input id="mkInput" placeholder="例如：图片"></label>
+    `,
+    okText: '创建',
+    onOk: async () => {
+      const v = sheetEl.querySelector('#mkInput').value.trim();
+      if (!v){ toast('请输入文件夹名称'); return false; }
+      if (v.includes('/')){ toast('名称不能包含 / 符号'); return false; }
+      if (state.items.some(i => i.name === v)){ toast('当前目录已存在同名项目'); return false; }
+      await apiMkdir(joinPath(state.cwd, v));
+      toast('文件夹已创建');
+      refresh();
+    }
+  });
+}
+
+/* ============================================================
+   删除
+   ============================================================ */
+function openDeleteDialog(paths){
+  const list = paths.map(p => {
+    const it = state.items.find(i => i.path === p);
+    const ic = it && it.isDir ? ICON.folder : ICON.file;
+    return `<li><span class="di">${ic}</span><span>${esc(basename(p))}</span></li>`;
+  }).join('');
+
+  openDialog({
+    title: '删除确认',
+    body: `
+      <p class="hint">即将删除以下 <b>${paths.length}</b> 个项目，删除后
+        <b style="color:#f5484d">不可恢复</b>。</p>
+      <ul class="del-list">${list}</ul>
+    `,
+    okText: '确认删除',
+    danger: true,
+    onOk: async () => {
+      await apiDelete(paths);
+      toast(`已删除 ${paths.length} 个项目`);
+      state.selected.clear();
+      refresh();
+    }
+  });
+}
+
+/* ============================================================
+   移动
+   ============================================================ */
+function openMoveDialog(paths){
+  const cleaned = paths.filter(p => !paths.some(q => q !== p && isSubPath(p, q)));
+  let mvCwd = state.cwd;
+
+  openDialog({
+    title: `移动 ${cleaned.length} 个项目`,
+    body: `
+      <p class="hint">选择目标文件夹，然后点底部「移动到这里」。</p>
+      <div class="mv-path" id="mvPath"></div>
+      <div class="mv-list" id="mvList"></div>
+    `,
+    okText: '移动到这里',
+    onMount: loadMover,
+    onOk: async () => {
+      for (const p of cleaned){
+        if (mvCwd === p){ toast('不能移动到自身'); return false; }
+        if (isSubPath(mvCwd, p)){ toast('不能移动到自己的子文件夹中'); return false; }
+      }
+      await apiMove(cleaned, mvCwd);
+      toast(`已移动 ${cleaned.length} 个项目`);
+      state.selected.clear();
+      refresh();
+    }
+  });
+
+  async function loadMover(){
+    const pathEl = sheetEl.querySelector('#mvPath');
+    const listEl = sheetEl.querySelector('#mvList');
+    if (!pathEl || !listEl) return;
+
+    const parts = mvCwd.split('/').filter(Boolean);
+    let html = `<button class="mv-crumb ${parts.length ? '' : 'current'}" data-p="/">根目录</button>`;
+    let acc = '';
+    parts.forEach((p, i) => {
+      acc += '/' + p;
+      const cur = i === parts.length - 1;
+      html += `<span class="mv-sep">/</span>
+        <button class="mv-crumb ${cur ? 'current' : ''}" data-p="${esc(acc)}">${esc(p)}</button>`;
+    });
+    pathEl.innerHTML = html;
+    pathEl.querySelectorAll('[data-p]').forEach(b => {
+      b.onclick = () => { mvCwd = b.dataset.p; loadMover(); };
+    });
+
+    listEl.innerHTML = `<div class="mv-empty">读取中…</div>`;
+    try{
+      const items = await apiList(mvCwd);
+      const dirs = items.filter(i => i.isDir)
+        .sort((a, b) => a.name.localeCompare(b.name, 'zh-Hans-CN'));
+      if (!dirs.length){
+        listEl.innerHTML = `<div class="mv-empty">该文件夹下没有子文件夹</div>`;
+        return;
+      }
+      listEl.innerHTML = dirs.map(d => `
+        <div class="mv-item" data-p="${esc(d.path)}">
+          <span class="mi">${ICON.folder}</span><span>${esc(d.name)}</span>
+        </div>`).join('');
+      listEl.querySelectorAll('.mv-item').forEach(el => {
+        el.onclick = () => { mvCwd = el.dataset.p; loadMover(); };
+      });
+    }catch(err){
+      listEl.innerHTML = `<div class="mv-empty">读取失败：${esc(err.message)}</div>`;
+    }
+  }
+}
+
+/* ============================================================
+   上传
+   ============================================================ */
+function showUploadProgress(){
+  $('#uploadProgress').hidden = false;
+}
+function setUploadProgress(label, pct){
+  $('#upLabel').textContent = label;
+  $('#upFill').style.width = pct + '%';
+  $('#upPct').textContent = pct + '%';
+}
+function hideUploadProgress(){
+  $('#uploadProgress').hidden = true;
+}
+
+async function uploadFiles(fileList){
+  const files = [...fileList];
+  if (!files.length) return;
+  let ok = 0;
+  showUploadProgress();
+  for (let i = 0; i < files.length; i++){
+    const f = files[i];
+    setUploadProgress(`正在上传 ${f.name} (${i+1}/${files.length})…`, 0);
+    try{
+      await uploadOne(f, (loaded, total) => {
+        const pct = total ? Math.round(loaded / total * 100) : 0;
+        setUploadProgress(`正在上传 ${f.name} (${i+1}/${files.length})…`, pct);
+      });
+      ok++;
+    }catch(err){
+      toast(`${f.name} 上传失败：${err.message}`);
+      hideUploadProgress();
+      return;
+    }
+  }
+  hideUploadProgress();
+  if (ok){ toast(`已上传 ${ok} 个文件`); refresh(); }
+}
+
+function uploadOne(file, onProgress){
+  if (USE_MOCK){
+    return new Promise(resolve => {
+      setTimeout(() => {
+        mockFS.set(joinPath(state.cwd, file.name), {
+          isDir: false, size: file.size, mtime: Date.now()
+        });
+        resolve();
+      }, 300 + Math.random() * 300);
+    });
+  }
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `${API}/upload?path=${encodeURIComponent(state.cwd)}`);
+    if (onProgress){
+      xhr.upload.onprogress = (e) => {
+        if (e.lengthComputable) onProgress(e.loaded, e.total);
+      };
+    }
+    xhr.onload = () => (xhr.status >= 200 && xhr.status < 300)
+      ? resolve()
+      : reject(new Error('服务器返回 ' + xhr.status));
+    xhr.onerror = () => reject(new Error('网络错误'));
+    const fd = new FormData();
+    fd.append('file', file, file.name);
+    xhr.send(fd);
+  });
+}
+
+/* 拖拽上传（桌面浏览器调试用） */
+let dragDepth = 0;
+window.addEventListener('dragenter', e => { e.preventDefault(); dragDepth++; });
+window.addEventListener('dragover',  e => e.preventDefault());
+window.addEventListener('dragleave', e => { dragDepth = Math.max(0, dragDepth - 1); });
+window.addEventListener('drop', e => {
+  e.preventDefault(); dragDepth = 0;
+  if (e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files);
+});
+
+/* ============================================================
+   Toast 提示
+   ============================================================ */
+function toast(msg, ms = 2200){
+  const el = document.createElement('div');
+  el.className = 'toast';
+  el.textContent = msg;
+  $('#toasts').appendChild(el);
+  setTimeout(() => {
+    el.style.transition = 'opacity .3s';
+    el.style.opacity = '0';
+    setTimeout(() => el.remove(), 320);
+  }, ms);
+}
+
+/* ============================================================
+   启动
+   ============================================================ */
+refresh();
+</script>
+</body>
+</html>

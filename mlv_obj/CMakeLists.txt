@@ -1,0 +1,19 @@
+idf_component_register(
+    SRCS
+        "mlv_obj_base.c"
+        "mlv_obj_container.c"
+        "mlv_obj_screen.c"
+        "mlv_obj_spacer.c"
+        "mlv_obj_button.c"
+        "mlv_obj_icon.c"
+        "mlv_obj_label.c"
+        "mlv_obj_list.c"
+        "mlv_obj_scroll_view.c"
+    INCLUDE_DIRS
+        "include"
+    REQUIRES
+        esp_common
+        esp_lvgl_adapter
+    PRIV_REQUIRES
+        heap
+)
