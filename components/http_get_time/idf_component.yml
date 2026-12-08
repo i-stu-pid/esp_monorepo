@@ -1,0 +1,11 @@
+version: "1.0.0"
+description: "通过 HTTP 获取网络时间，多接口自动切换"
+url: "https://github.com/i-stu-pid/esp_monorepo.git"
+dependencies:
+  idf: ">=5.4"
+  espressif/cjson:
+    version: "^1.7.19"
+  io_http_client:
+    git: ssh://git@github.com/i-stu-pid/esp_monorepo.git
+    path: components/io_http_client
+    version: main
