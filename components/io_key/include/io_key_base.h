@@ -1,4 +1,4 @@
-/** @file io_key.h @brief GPIO、ADC 与触摸按键驱动共享的句柄类型。 */
+/** @file io_key_base.h @brief GPIO、ADC 与触摸按键驱动共享的句柄类型。 */
 #ifndef _IO_KEY_BASE_H_
 #define _IO_KEY_BASE_H_
 
