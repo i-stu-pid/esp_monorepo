@@ -1,3 +1,4 @@
+/** @file io_time.h @brief SNTP 时间同步、有效性检查及本地时间查询接口。 */
 #ifndef _IO_TIME_H_
 #define _IO_TIME_H_
 

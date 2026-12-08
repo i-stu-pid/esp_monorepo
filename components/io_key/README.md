@@ -1,68 +1,67 @@
-# key
+# io_key
 
 ## 功能
 
-通用按键监听驱动，统一封装 gpio / adc / touch 三种按键类型，提供按键事件监听回调。
+通用按键驱动，分别提供 GPIO、ADC 分压和触摸通道的按键初始化接口，并用统一监听器产生按键事件。GPIO 按键按有效电平识别；ADC 按键根据同一 ADC 引脚上的分压值区分按键；触摸按键按各触摸通道的基准/触发值识别。
 
-- gpio 按键：每个按键占用一个 gpio 引脚，轮询电平判断按下。
-- adc 按键：一个引脚绑定多个按键，根据分压采样值区分按下的按键（不同按键采样值必不相同）。
-- 触摸按键：一个引脚绑定一个按键，达到触发阈值即为按下（不同按键采样值可能相同）。
-- 事件：按下 / 单击 / 双击 / 连击 / 长按 / 释放。
-- 采样类按键（adc / touch）支持上电校准，得到各按键的触发阈值。
+事件接口包括按下、单击、双击、连击、长按和释放。ADC/触摸按键可通过 `io_key_calibration.h` 的校准接口采集静态基准和触发结果。
 
 ## 如何使用
 
 ```c
-// 1. 定义 gpio 按键配置
-static const uint8_t s_pins[] = {GPIO_NUM_0, GPIO_NUM_1};
-static const uint8_t s_levels[] = {0, 0}; // 按下有效电平 (低有效)
-
-key_cfg_t key_cfg = {
-    .type = KEY_TYPE_GPIO,
-    .priority = 5,
-    .install_listen = 1, // key_init 时自动安装监听
-    .inner.gpio = {
-        .p_pin_array = s_pins,
-        .p_active_level = s_levels,
-        .total = 2,
-    },
+// GPIO 按键配置
+static io_key_gpio_item_t items[] = {
+    { .io = GPIO_NUM_0, .level = 0 }, // 低有效
 };
-
-// 2. 初始化
-key_handle_t key = key_init(&key_cfg);
-
-// 3. 注册事件回调
-static void key_cb(const key_lis_edata_t *edata, void *udata)
-{
-    // edata->key / edata->event / edata->click_cnt / edata->keep_tick_cnt
+static io_key_gpio_cfg_t cfg = {
+    .items = items,
+    .total = 1,
+    .priority = 5,
+    .reset_io_cfg = 1,
+};
+io_key_t key = io_key_gpio_init(&cfg);
+if (key == NULL) {
+    // 初始化失败，检查配置和资源
 }
-key_listen_register(key, KEY_EVENT_PRESS | KEY_EVENT_LONG_PRESS, key_cb, NULL);
 
-// 4. 开始监听
-key_listen_start(key);
+static void on_key(const io_key_lisent_edata_t *event, void *udata)
+{
+    // event->idx, event->event, event->click_cnt, event->hold_ms
+}
+io_key_listen_register(key, IO_KEY_PRESS, on_key, NULL);
+io_key_listen_register(key, IO_KEY_LONG_PRESS, on_key, NULL);
+io_key_listen_start(key);
+// 不再使用时调用与类型对应的 deinit
+io_key_gpio_deinit(key);
 ```
 
-adc / touch 按键使用 `KEY_TYPE_ADC` / `KEY_TYPE_TOUCH`，配置 `inner.touch`（`sample_key_cfg_t`），
-初始化后建议调用 `key_cal_start()` 校准（详见 `key_calibration.h`）。
+ADC 按键使用 `io_key_adc_cfg_t` 和 `io_key_adc_init()`，配置 `trg_arr`、`total`、ADC 引脚及采样参数；触摸按键使用 `io_key_touch_cfg_t` 和 `io_key_touch_init()`，为每个按键配置触摸引脚及触发值。两种采样型按键都可在启动监听前调用 `io_key_cal_start()`，等待 `io_key_cal_wait_done()`，通过 `io_key_cal_get_trigger_result()` 取得结果，再调用对应的 `io_key_adc_update()` 或 `io_key_touch_update()` 更新阈值。校准期间不要运行监听任务，并确保校准时没有按键被按下。
 
 ## 注意事项
 
-- 不支持多个按键同时按下。
-- 监听回调运行在监听任务中，回调内避免耗时操作。
-- 校准过程会占用按键互斥锁，校准期间按键监听任务无法执行。
+- 不支持多个按键同时按下；ADC 分压网络上的按键触发值应能可靠区分，且要留出噪声/元件容差。
+- 监听器按固定周期轮询，回调在 FreeRTOS 监听任务上下文执行；回调中不要长时间阻塞，也不要进行耗时 I/O。
+- GPIO 输入会按有效电平配置内部上拉/下拉并关闭 GPIO 中断；外部电路和极性应与配置匹配。
+- `io_key_adc_init()`/`io_key_touch_init()` 会复制其配置数组内容；初始化后修改原始数组不会自动更新运行时阈值，应调用 update 接口。
+- 触摸实现依赖 `SOC_TOUCH_SENSOR_VERSION == 2` 的 IDF 驱动和目标芯片触摸通道映射；目标芯片不支持 V2 时不能使用该子接口。
+- 析构时使用与初始化类型匹配的 `io_key_gpio_deinit()`、`io_key_adc_deinit()` 或 `io_key_touch_deinit()`，不要重复释放句柄。
 
 ## 依赖
 
-REQUIRES：
-
-- `sys_base`（rtos 通知 / 互斥锁 / 板级宏等公共接口）
-- `io_sample`（采样均值，供 adc / touch 采样使用）
-- `io_adc`（adc 按键硬件层）
-- `esp_driver_gpio`
-- `esp_driver_touch_sens`
+- `io_adc`：ADC 采样。
+- `io_sample`：ADC/触摸多次采样平滑。
+- ESP-IDF GPIO、FreeRTOS 和触摸传感器驱动（触摸子功能）。
 
 ## 移植
 
-- gpio / adc 按键跨平台通用；触摸按键仅支持 `SOC_TOUCH_SENSOR_VERSION == 2`（ESP32-S2 / ESP32-S3）。
-- ESP32C3 已在 `sample_key.h` 中 `#undef ESP_TOUCH_EN_` 禁用触摸。
-- 引脚 / 通道 / 触发阈值均通过配置结构体传入，不依赖 Kconfig。
+- 根据开发板修改 GPIO、ADC 引脚/通道和触摸通道映射，检查输入电平、ADC 可测电压范围及触摸传感器版本。
+- 当前头文件提供独立的 GPIO、ADC 和 touch 配置结构体；应用应使用这些接口，不要使用旧版 `key_cfg_t` / `key_init()` 示例。
+- 组件依赖通过 `idf_component.yml` 声明。目标工程构建前应确认所用 ESP-IDF 版本、外设驱动和组件源文件列表彼此一致。
+
+## 主要头文件
+
+- `io_key_gpio.h`：GPIO 按键配置、初始化和释放。
+- `io_key_adc.h`：ADC 分压按键及阈值更新。
+- `io_key_touch.h`：触摸按键及阈值更新。
+- `io_key_listen.h`：事件类型、回调注册、监听启停及长按/连击参数。
+- `io_key_calibration.h`：采样型按键校准。

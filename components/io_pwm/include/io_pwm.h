@@ -1,3 +1,4 @@
+/** @file io_pwm.h @brief LEDC PWM 引脚初始化、频率、占空比及渐变接口。 */
 #ifndef _IO_PWM_H_
 #define _IO_PWM_H_
 

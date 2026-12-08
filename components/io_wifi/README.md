@@ -9,12 +9,13 @@ ap 模式创建热点（支持 ap+sta 桥接）
 ## 如何使用
 ```c
 #include "io_wifi.h"
+#include <string.h>
 
 // 1. 默认配置 (可覆盖)
 io_wifi_cfg_t cfg = IO_WIFI_CFG_DEFAULT();
 cfg.sta_group_max = 2;
-cfg.ap_ssid = "my_ap";
-cfg.ap_pswd = "12345678";
+strlcpy(cfg.ap_ssid, "my_ap", sizeof(cfg.ap_ssid));
+strlcpy(cfg.ap_pswd, "12345678", sizeof(cfg.ap_pswd));
 
 // 2. 初始化
 io_wifi_init(&cfg);
@@ -46,7 +47,7 @@ io_wifi_cfg_server_start();
 | sta_all_fail_wait_ms | 所有配置失败后等待 | 60000 |
 | ap_dev_max | 热点最多连入设备数 | 4 |
 | ap_ip | 热点 IP | 192.168.4.1 |
-| ap_ssid | 热点名称 | 空 |
+| ap_ssid | 热点名称 | esp32 |
 | ap_pswd | 热点密码 | 空 |
 
 ## 架构
@@ -60,6 +61,10 @@ io_wifi_cfg_server_start();
 ## 注意事项
 - 需先调用 `io_wifi_init` 初始化底层。
 - 路由器信息通过 `io_wifi_sta_update_info` 设置，可持久化到 flash（`io_nvs`）。
+- 更新 STA 信息和优先索引只修改运行内存；批量变更后调用 `io_wifi_save_to_flash()` 持久化。未保存的变更在掉电后会丢失。
+- `io_wifi_start(WIFI_MODE_STA)` 会启动并等待一次连接流程；运行期间仍需用事件回调或 `io_wifi_sta_is_connected()` 监控后续断连和重连。
+- `io_wifi_scan()` 会主动断开现有 STA 连接；配网服务启动也会执行扫描和 AP/STA 模式切换，应安排在允许断网的阶段。
+- AP 配置使用本组件运行时配置；生产设备应设置独立 SSID/强密码，并评估是否应启用网页配网和强制门户。
 
 ## 配网网页服务器 (wifi_cfg_server)
 
@@ -79,3 +84,10 @@ dependencies:
     git: https://github.com/i-stu-pid/esp_monorepo.git
     path: components/io_wifi
 ```
+
+## 移植与板级配置
+
+- STA 配置组数限制为 1..6；根据产品存储需求设置 `sta_group_max` 并检查网络重试/切换间隔。
+- 默认热点地址、SSID 和密码仅供开发使用。移植时检查 AP 地址是否与现场网络冲突，并为开放配网功能设置安全策略。
+- 组件使用 ESP-IDF `esp_wifi`、`esp_netif` 和 `esp_event`，更换芯片/IDF 时需确认其 Wi-Fi 能力和事件接口。
+- 配网服务器嵌入 `io_wifi_cfg.html`，组件构建已通过 `EMBED_FILES` 纳入；本地修改页面后应重新构建固件。

@@ -1,3 +1,4 @@
+/** @file io_nvs.h @brief NVS 初始化、blob 读写和提交接口。 */
 #ifndef _IO_NVS_H_
 #define _IO_NVS_H_
 

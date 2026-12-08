@@ -1,3 +1,4 @@
+/** @file io_http_client.h @brief HTTP 客户端打开、关闭、响应读取及 JSON 解析接口。 */
 #ifndef _IO_HTTP_CLIENT_H_
 #define _IO_HTTP_CLIENT_H_
 

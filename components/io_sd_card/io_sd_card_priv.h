@@ -1,3 +1,4 @@
+/** @file io_sd_card_priv.h @brief SD 卡组件内部使用的 RTOS 与通用辅助定义。 */
 #ifndef _IO_SD_CARD_PRIV_H_
 #define _IO_SD_CARD_PRIV_H_
 

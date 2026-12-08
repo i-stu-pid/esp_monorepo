@@ -1,3 +1,4 @@
+/** @file io_wifi_cfg_server.h @brief Wi-Fi 网页配网服务器配置及启停接口。 */
 #ifndef _WIFI_CONFIG_SERVER_APP_H_
 #define _WIFI_CONFIG_SERVER_APP_H_
 

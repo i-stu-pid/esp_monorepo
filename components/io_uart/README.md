@@ -30,6 +30,9 @@ io_uart_send(handle, "hello", 5, true);
 - 用户回调在接收任务中执行 (不在 ISR 中)
 - 完整数据包判定: (1) 包间隔超过 recv.wait_ms; (2) 检测到接收中断信号 (break)
 - `io_uart_cfg_t` 中 `tx_pin`/`rx_pin` 为 `int` 类型, 可传 `UART_PIN_NO_CHANGE` 使用默认引脚
+- RX 回调中的 buffer 属于接收任务/驱动工作区；如需异步保存或交给其他任务处理，应在回调期间复制有效的 `len` 字节。
+- `recv.wait_ms` 是按字节间隔切包，不是协议长度校验；持续流式数据、含长间隙的数据或二进制协议应在应用层补充帧边界/校验逻辑。
+- `io_uart_deinit()` 前应停止依赖该 UART 的应用任务；销毁后不得再使用句柄或回调中的缓冲区。
 
 ## 依赖
 - ESP-IDF `esp_driver_uart` 组件。

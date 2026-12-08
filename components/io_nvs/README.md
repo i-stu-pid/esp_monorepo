@@ -15,6 +15,10 @@ io_nvs_save("io_comp", &cfg, sizeof(cfg), true);
 ## 注意事项
 - 读写按 blob 进行，加载时校验存储长度与传入 size 是否一致，不一致返回 ESP_ERR_INVALID_SIZE。
 - save 时 commit=true 才会调用 nvs_commit 真正写入 flash。
+- `target` 同时作为 NVS namespace 和 blob key 使用；名称需符合 ESP-IDF NVS 命名限制，且使用前先成功调用 `io_nvs_init()`。
+- **初始化可能擦除整个默认 NVS 分区**：当 `nvs_flash_init()` 返回无空闲页或新版本错误时，本组件会执行 `nvs_flash_erase()` 后重新初始化。若分区中还保存其他组件数据，请先备份并确认是否接受清除。
+- 直接保存 C 结构体属于二进制格式持久化；结构布局、对齐、字段语义变化都可能使旧数据不兼容。升级时需设计版本号/迁移逻辑，不能只依赖长度检查。
+- 高频写入会增加 flash 磨损；可用 `commit=false` 合并变更，再调用 `io_nvs_commit()`，并检查每次返回值。
 
 ## 依赖
 - ESP-IDF `nvs_flash` 组件。

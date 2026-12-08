@@ -1,3 +1,4 @@
+/** @file mlv_obj_icon.h @brief LVGL 图标控件创建、样式更新及用户数据接口。 */
 #ifndef _MLV_OBJ_ICON_H_
 #define _MLV_OBJ_ICON_H_
 

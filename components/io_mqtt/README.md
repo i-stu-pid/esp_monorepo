@@ -33,8 +33,11 @@ io_mqtt_stop();
 | lwt_msg | 遗嘱消息内容 | {"online":false} |
 
 ## 注意事项
-- 连接成功后自动发送上线通知并恢复订阅；主动断开自动发送下线通知。
-- 主题格式: `设备类型 / 设备id / 消息类型`，其中设备类型 = 用户名默认值。
+- 连接成功后自动发送上线通知并恢复已登记订阅；简化接口主题格式为 `device_type/device_id/msg_type`，设备 ID 由 STA MAC 地址后 3 个字节生成。
+- `username` 是代理认证字段，`device_type` 是主题首段，两者分别配置；不要通过修改用户名来改变主题前缀。
+- `io_mqtt_start(true)` 最多等待 5 秒，但等待超时后仍可能返回 `ESP_OK`；需要确定连接状态时再检查 `io_mqtt_is_connected()` 或注册连接回调。
+- 简化发布/订阅接口会拼接主题，主题长度受 `IO_MQTT_TOPIC_LEN_MAX` 限制；需要其他主题结构时使用 complete 接口。
+- 订阅回调收到的 `edata->data` 由 MQTT 事件数据提供，按 `data_len` 读取，不要假定以 NUL 结尾或在回调返回后继续持有该指针。
 
 ## 依赖
 - `espressif/mqtt`（`mqtt_client`）

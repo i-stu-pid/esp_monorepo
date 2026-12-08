@@ -1,3 +1,4 @@
+/** @file io_adc.h @brief ADC1 通道初始化、原始采样及电压换算接口。 */
 #ifndef _IO_ADC_H_
 #define _IO_ADC_H_
 

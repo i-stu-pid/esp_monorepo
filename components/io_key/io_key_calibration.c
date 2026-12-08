@@ -1,3 +1,4 @@
+/** @file io_key_calibration.c @brief 实现采样型按键的基准采集与阈值校准状态机。 */
 //------------------------------------说明------------------------------------
 // 按键校准
 // 建议在上电初始化时调用, 确保无任意按键按下
@@ -5,226 +6,276 @@
 // 使用方法:
 //   1. io_key_cal_install() 安装
 //   2. io_key_cal_start() 开始校准
-//   3. io_key_wait_cal_done() 等待校准结束
-//
-// 注意事项:
-// - 校准过程会占用按键互斥锁 (handle->mutex), 校准期间按键监听任务无法执行
+//   3. io_key_cal_wait_done() 等待校准结束
 
 //------------------------------------引用------------------------------------
-#include "io_key.h"
-#include "io_key_priv.h"
+#include "io_key_calibration.h"
+#include "esp_log.h"
 
 //------------------------------------宏定义------------------------------------
-static const char *TAG = "io_key_cal";
+
+//------------------------------------枚举------------------------------------
+// 配置
+typedef enum
+{
+    TASK_LOOP_MS = 20,     // 切片时间 (ms) (一个滴答)
+    WAIT_READY_MS = 1000,  // 等待稳定 (ms)
+    TASK_STACK = 1024 * 4, // 任务堆栈
+    ERR_CNT_MAX = 5,       // 最大出错次数
+} settings_e;
+
+// 通知值
+typedef enum
+{
+    NOTICE_INVALID = 0, // 无效
+    NOTICE_STOP,        // 停止
+    NOTICE_START,       // 运行
+} notice_e;
+
+// 事件组
+typedef enum
+{
+    EG_BIT_RUNING = (1UL << 0), // 运行
+    EG_BIT_STOP = (1UL << 1),   // 停止
+} event_bits_e;
+
+//------------------------------------结构体------------------------------------
+// 运行参数
+typedef struct
+{
+    io_key_cal_cfg_t cfg;     // 配置
+    io_key_cal_ext_cfg_t ext; // 扩展配置
+    EventGroupHandle_t eg;    // 事件组
+    TaskHandle_t task;        // 任务句柄
+    io_key_cal_cb_func_t cb;  // 回调函数
+    void *udata;              // 回传用户参数
+    uint8_t idx;              // 当前校准索引
+    uint8_t step;             // 阶段
+    uint8_t hold_cnt;         // 长按保持滴答计数
+    uint8_t err_cnt;          // 出错计数
+    uint16_t *p_static;       // 静态值
+    uint16_t *p_trigger;      // 触发值
+} io_key_cal_param_t;
+
+// 控制句柄
+typedef io_key_cal_param_t *io_key_cal_t;
 
 //------------------------------------全局变量------------------------------------
-
-//------------------------------------外部函数------------------------------------
+static const char *TAG = "io_key_cal";
 
 //------------------------------------声明------------------------------------
-#define get_global_handle(handle) ((io_key_handle_t)(handle))
-#define get_cal_handle(handle) (get_global_handle(handle)->p_cal)
-static void cal_task(void *p_param);
-static void io_key_cal_cb(io_key_handle_t handle);
+static uint16_t *create_val_array(uint16_t size);
+static esp_err_t set_run_state(io_key_cal_t cal, bool start);
+static bool is_idle(io_key_cal_t cal);
+static void task_process(void *param);
+static void call_user_step(io_key_cal_t cal);
 
 //------------------------------------函数------------------------------------
-// 安装
-esp_err_t io_key_cal_install(io_key_cal_cfg_t *p_cfg, void *handle)
+// 获取句柄
+static inline io_key_cal_t cal_handle(io_key_t handle)
 {
-    ESP_LOGI(TAG, "install cal");
-    io_key_handle_t global = get_global_handle(handle);
+    return handle ? handle->cal : NULL;
+}
 
-    // 句柄
-    if (global->p_cal)
+// 初始化
+esp_err_t io_key_cal_init(io_key_t handle, io_key_cal_cfg_t *cfg, io_key_cal_ext_cfg_t *ext)
+{
+    if (!cfg || !cfg->get_raw)
     {
-        ESP_LOGE(TAG, "already install cal");
-        return ESP_OK;
+        ESP_LOGE(TAG, "invalid arg");
+        return ESP_ERR_INVALID_ARG;
     }
-    global->p_cal = calloc(1, sizeof(io_key_cal_param_t));
-    if (!global->p_cal)
-    {
-        ESP_LOGE(TAG, "malloc cal param fail");
-        return ESP_FAIL;
-    }
-    io_key_cal_t p_cal = global->p_cal;
 
-    // 配置
-    p_cal->total = p_cfg->total;             // 总数
-    p_cal->priority = p_cfg->priority;       // 优先级
-    p_cal->dev_val = p_cfg->dev_val;         // 允许偏差
-    p_cal->val_is_only = p_cfg->val_is_only; // 每个按键的值都不相同 (adc按键)
-
-    // 单个按键采样值获取接口
-    if (!p_cfg->get_raw)
+    // 创建
+    io_key_cal_t cal = (io_key_cal_t)calloc(1, sizeof(io_key_cal_param_t));
+    if (!cal)
     {
-        ESP_LOGE(TAG, "get_raw is null");
-        return ESP_FAIL;
+        ESP_LOGE(TAG, "malloc fail");
+        return ESP_ERR_NO_MEM;
     }
-    p_cal->get_raw = p_cfg->get_raw;
-
-    // 校准结果回调
-    if (!p_cfg->result_cb)
-    {
-        ESP_LOGE(TAG, "result_cb is null");
-        return ESP_FAIL;
-    }
-    p_cal->result_cb = p_cfg->result_cb;
+    handle->cal = cal;
 
     // 静态值
-    uint16_t array_size = sizeof(uint16_t) * p_cal->total;
-    p_cal->p_static = (uint16_t *)malloc(array_size);
-    if (!p_cal->p_static)
+    cal->p_static = create_val_array(cfg->total * sizeof(uint16_t));
+    if (!cal->p_static)
     {
-        ESP_LOGE(TAG, "malloc none array fail");
-        return ESP_FAIL;
-    }
-    if (p_cfg->p_static) // 理论值
-    {
-        memcpy(p_cal->p_static, p_cfg->p_static, array_size);
-    }
-    else
-    {
-        memset(p_cal->p_static, IO_KEY_CAL_INVALID_VAL, array_size);
+        ESP_LOGE(TAG, "malloc fail");
+        io_key_cal_deinit(handle);
+        return ESP_ERR_NO_MEM;
     }
 
-    // 各按键触发值
-    array_size = sizeof(uint16_t) * p_cal->total;
-    p_cal->p_trigger = (uint16_t *)malloc(array_size);
-    if (!p_cal->p_trigger)
+    // 触发值
+    cal->p_trigger = create_val_array(cfg->total * sizeof(uint16_t));
+    if (!cal->p_trigger)
     {
-        ESP_LOGE(TAG, "malloc raw array fail");
-        return ESP_FAIL;
-    }
-    if (p_cfg->p_trigger) // 理论值
-    {
-        memcpy(p_cal->p_trigger, p_cfg->p_trigger, array_size);
-    }
-    else
-    {
-        memset(p_cal->p_trigger, IO_KEY_CAL_INVALID_VAL, array_size);
+        ESP_LOGE(TAG, "malloc fail");
+        io_key_cal_deinit(handle);
+        return ESP_ERR_NO_MEM;
     }
 
     // 事件组
-    p_cal->event_group = xEventGroupCreate();
+    cal->eg = xEventGroupCreate();
+    if (!cal->eg)
+    {
+        ESP_LOGE(TAG, "create eg fail");
+        io_key_cal_deinit(handle);
+        return ESP_ERR_NO_MEM;
+    }
+
+    // 成功
+    cal->cfg = *cfg; // 配置
+    if (ext)         // 扩展配置
+    {
+        cal->ext = *ext;
+    }
+    else
+    {
+        cal->ext.err_cnt_max = ERR_CNT_MAX;
+        cal->ext.task_loop_ms = TASK_LOOP_MS;
+        cal->ext.wait_ready_ms = WAIT_READY_MS;
+    }
+    set_run_state(cal, false); // 运行状态
+    return ESP_OK;
+}
+
+// 创建数据数组
+// size: [in] 数组大小
+static uint16_t *create_val_array(uint16_t size)
+{
+    uint16_t *arr = (uint16_t *)malloc(size);
+    if (arr)
+        memset(arr, IO_KEY_CAL_INVALID_VAL, size);
+    return arr;
+}
+
+// 注销
+void io_key_cal_deinit(io_key_t handle)
+{
+    ESP_LOGI(TAG, "deinit");
+    io_key_cal_t cal = cal_handle(handle);
+    if (cal)
+    {
+        if (cal->task)
+        {
+            vTaskDelete(cal->task);
+            cal->task = NULL;
+        }
+        if (cal->eg)
+        {
+            vEventGroupDelete(cal->eg);
+            cal->eg = NULL;
+        }
+        if (cal->p_static)
+        {
+            free(cal->p_static);
+            cal->p_static = NULL;
+        }
+        if (cal->p_trigger)
+        {
+            free(cal->p_trigger);
+            cal->p_trigger = NULL;
+        }
+        free(cal);
+        cal = NULL;
+    }
+}
+
+// 标记运行状态
+static esp_err_t set_run_state(io_key_cal_t cal, bool start)
+{
+    if (!cal)
+        return ESP_ERR_INVALID_ARG;
+
+    if (start)
+    {
+        xEventGroupSetBits(cal->eg, EG_BIT_RUNING);
+        xEventGroupClearBits(cal->eg, EG_BIT_STOP);
+    }
+    else
+    {
+        xEventGroupClearBits(cal->eg, EG_BIT_RUNING);
+        xEventGroupSetBits(cal->eg, EG_BIT_STOP);
+    }
     return ESP_OK;
 }
 
 // 启动校准
-esp_err_t io_key_cal_start(io_key_handle_t handle, io_key_cal_cb_t cb, void *usr_data)
+esp_err_t io_key_cal_start(io_key_t handle, io_key_cal_cb_func_t cb, void *udata)
 {
-    io_key_cal_t p_cal = get_cal_handle(handle);
-    if (!p_cal)
-    {
-        ESP_LOGE(TAG, "p_cal is NULL");
-        return ESP_FAIL;
-    }
-    ESP_LOGI(TAG, "cal start");
+    io_key_cal_t cal = cal_handle(handle);
+    if (!cal)
+        return ESP_ERR_INVALID_ARG;
 
-    //-------------参数---------------//
-    p_cal->key = 0;                     // 按键
-    p_cal->state = IO_KEY_CAL_RECORD_NONE; // 状态
-    p_cal->keep_tick_cnt = 0;           // 长按保持滴答计数
-    p_cal->err_cnt = 0;                 // 出错计数
-
-    //-------------任务---------------//
-    // 删除
-    if (p_cal->task)
+    // 运行状态
+    if (cal->task)
     {
-        vTaskDelete(p_cal->task);
+        ESP_LOGW(TAG, "already run");
+        return ESP_OK;
     }
-    // 注册回调
-    p_cal->cb = cb;
-    p_cal->usr_data = usr_data;
+    ESP_LOGI(TAG, "start");
+
+    // 参数
+    cal->idx = 0;                       // 按键索引
+    cal->step = IO_KEY_CAL_RECORD_NONE; // 状态
+    cal->hold_cnt = 0;                  // 长按保持滴答计数
+    cal->err_cnt = 0;                   // 出错计数
+
     // 创建
-    BaseType_t ret = xTaskCreatePinnedToCore(
-        cal_task,           // 任务函数
-        TAG,                // 任务名称
-        IO_KEY_CAL_TASK_STACK, // 任务堆栈
-        (void *)handle,     // 任务参数
-        p_cal->priority,    // 任务优先级
-        &(p_cal->task),     // 任务句柄
-        tskNO_AFFINITY           // 指定任务运行核心 (0 或 1 或 tskNO_AFFINITY), 通常 WiFi / bt 相关放 core 0
+    BaseType_t ret = xTaskCreate(
+        task_process,      // 任务函数
+        TAG,               // 任务名称
+        TASK_STACK,        // 任务堆栈
+        (void *)cal,       // 任务参数
+        cal->cfg.priority, // 任务优先级
+        &(cal->task)       // 任务句柄
     );
-    if (ret == pdFAIL)
+    if ((ret == pdFAIL) || !cal->task)
     {
-        ESP_LOGE(TAG, "cal task create fail");
+        ESP_LOGE(TAG, "create task fail");
         return ESP_FAIL;
     }
-    // 标记
-    xEventGroupSetBits(p_cal->event_group, IO_KEY_CAL_RUNNING_BIT);
+
+    // 运行状态
+    set_run_state(cal, true);
     return ESP_OK;
 }
 
 // 停止校准
-void io_key_cal_stop(io_key_handle_t handle)
+esp_err_t io_key_cal_stop(io_key_t handle)
 {
-    // 获取句柄
-    io_key_cal_t p_cal = get_cal_handle(handle);
-    if (!p_cal)
-    {
-        ESP_LOGE(TAG, "p_cal is NULL");
-        return;
-    }
-    ESP_LOGI(TAG, "cal stop");
-    // 检查
-    if (!p_cal->task)
-    {
-        ESP_LOGE(TAG, "cal task is null");
-        return;
-    }
-    // 停止 (删除)
-    rtos_notice(p_cal->task, false, IO_KEY_CAL_NOTICE_STOP); // 触发任务结束
+    io_key_cal_t cal = cal_handle(handle);
+    if (!cal->task)
+        return ESP_ERR_INVALID_ARG;
+
+    ESP_LOGI(TAG, "stop");
+    xTaskNotify(cal->task, NOTICE_STOP, eSetValueWithOverwrite);
+    return ESP_OK;
 }
 
 // 等待校准完成
-void io_key_wait_cal_done(io_key_handle_t handle)
+esp_err_t io_key_cal_wait_done(io_key_t handle)
 {
-    ESP_LOGI(TAG, "cal wait done");
-    io_key_cal_t p_cal = get_cal_handle(handle);
-    if (!p_cal)
-    {
-        ESP_LOGE(TAG, "p_cal is NULL");
-        return;
-    }
-    // 等待校准完成
-    xEventGroupWaitBits(
-        p_cal->event_group,  // 事件组
-        IO_KEY_CAL_RUNNING_BIT, // 标志位
-        pdTRUE,              // 自动清标志
-        pdFALSE,             // 等待全部满足
-        portMAX_DELAY        // 时间
-    );
-}
+    io_key_cal_t cal = cal_handle(handle);
+    if (!cal)
+        return ESP_ERR_INVALID_ARG;
 
-// 是否在校准中
-bool io_key_is_cal_running(io_key_handle_t handle)
-{
-    io_key_cal_t p_cal = get_cal_handle(handle);
-    if (!p_cal)
-    {
-        ESP_LOGE(TAG, "p_cal is NULL");
-        return false;
-    }
-    EventBits_t bits = xEventGroupGetBits(p_cal->event_group);
-    return is_set_bit(bits, IO_KEY_CAL_RUNNING_BIT);
+    ESP_LOGI(TAG, "wait done");
+    xEventGroupWaitBits(cal->eg, EG_BIT_STOP, pdFALSE, pdFALSE, portMAX_DELAY);
+    return ESP_OK;
 }
 
 // 是否在偏差范围内
-// p_cal: [in] 控制句柄
-// curr: [in] 当前值
-// record: [in] 记录值
-// return: =true, 偏差允许
-static bool is_in_dev(io_key_cal_t p_cal, uint16_t curr, uint16_t record)
+bool io_key_val_is_in_dev(uint16_t curr, uint16_t record, uint8_t allow_dev)
 {
-    if (curr > (record + p_cal->dev_val))
+    if (curr > (record + allow_dev))
     {
         return false;
     }
-    else if (record < p_cal->dev_val)
+    else if (record < allow_dev)
     {
         return true;
     }
-    else if (curr >= (record - p_cal->dev_val))
+    else if (curr >= (record - allow_dev))
     {
         return true;
     }
@@ -232,199 +283,200 @@ static bool is_in_dev(io_key_cal_t p_cal, uint16_t curr, uint16_t record)
 }
 
 // 无按键按下
-// handle: [in] 控制句柄
+// cal: [in] 控制句柄
 // return: =true, 无按键按下
-static bool is_idle(io_key_handle_t handle)
+static bool is_idle(io_key_cal_t cal)
 {
-    io_key_cal_t p_cal = get_cal_handle(handle);
-    uint16_t data = p_cal->get_raw(handle, p_cal->key, IO_KEY_CAL_SAMPLE_TIMES);
-    return is_in_dev(p_cal, data, p_cal->p_static[p_cal->key]);
+    io_key_cal_cfg_t *cfg = &(cal->cfg);
+    uint16_t data;
+    if (cfg->get_raw(cal->idx, &data, cfg->usr_data) != ESP_OK)
+        return true;
+    return io_key_val_is_in_dev(data, cal->p_static[cal->idx], cfg->allow_dev);
 }
 
 // 更新记录
-// handle: [in] 控制句柄
+// cal: [in] 控制句柄
 // target: [in] 更新的按键号
 // return: =true, 更新成功
-static bool update_record(io_key_handle_t handle, uint8_t target)
+static bool update_record(io_key_cal_t cal, uint8_t target)
 {
+    io_key_cal_cfg_t *cfg = &(cal->cfg);
     // 采样
-    io_key_cal_t p_cal = get_cal_handle(handle);
-    uint16_t data = p_cal->get_raw(handle, p_cal->key, IO_KEY_CAL_SAMPLE_TIMES);
+    uint16_t data;
+    if (cfg->get_raw(cal->idx, &data, cfg->usr_data) != ESP_OK)
+        return false;
     // 冲突检测
-    if (p_cal->val_is_only)
+    if (cfg->val_only)
     {
-        for (uint8_t i = 0; i < p_cal->total; i++)
+        for (uint8_t i = 0; i < cfg->total; i++)
         {
             if (i == target)
             {
                 continue;
             }
-            else if (is_in_dev(p_cal, data, p_cal->p_trigger[i]))
+            else if (io_key_val_is_in_dev(data, cal->p_trigger[i], cfg->allow_dev))
             {
                 return false;
             }
         }
     }
     // 更新
-    p_cal->p_trigger[target] = data;
+    cal->p_trigger[target] = data;
     return true;
 }
 
 // 校准任务 (状态机 + 事件回调)
-// p_param: [in] 任务传参 (io_key_handle_t)
-static void cal_task(void *p_param)
+// param: [in] 任务传参 (io_key_cal_t)
+static void task_process(void *param)
 {
     // 参数
-    io_key_handle_t handle = (io_key_handle_t)p_param;
-    io_key_cal_t p_cal = get_cal_handle(handle);
-    uint32_t notice = 0;
-    uint8_t state_updated = true;
+    io_key_cal_t cal = (io_key_cal_t)param;
+    io_key_cal_cfg_t *cfg = &(cal->cfg);
+    esp_err_t ret = ESP_OK;
+    uint32_t notice = NOTICE_INVALID;
     uint16_t val_backup = 0;
-
-    // 获取互斥锁
-    xSemaphoreTake(handle->mutex, portMAX_DELAY);
+    uint8_t step_updated = true;
+    const uint8_t err_cnt_max = cal->ext.err_cnt_max;
+    const uint8_t task_loop_ms = cal->ext.task_loop_ms;
+    const uint16_t wait_ready_cnt = cal->ext.wait_ready_ms / task_loop_ms;
 
     // 执行
-    io_key_cal_cb(handle); // 等待按下
+    call_user_step(cal); // 等待按下
     while (1)
     {
         // 状态机
-        switch (p_cal->state)
+        switch (cal->step)
         {
             // 记录无按键按下时的值
         case IO_KEY_CAL_RECORD_NONE:
         case IO_KEY_CAL_RECORD_NONE_AGAIN:
-            p_cal->keep_tick_cnt += 1; // 保持计数
-            if (p_cal->keep_tick_cnt == IO_KEY_CAL_WAIT_READY_TICK_CNT)
+            cal->hold_cnt += 1; // 保持计数
+            if (cal->hold_cnt == wait_ready_cnt)
             {
-                val_backup = p_cal->p_static[p_cal->key];
-                p_cal->p_static[p_cal->key] = p_cal->get_raw(handle, p_cal->key, IO_KEY_CAL_SAMPLE_TIMES);
+                val_backup = cal->p_static[cal->idx];
+                ret = cfg->get_raw(cal->idx, &(cal->p_static[cal->idx]), cfg->usr_data);
                 // 校验
-                if ((val_backup != IO_KEY_CAL_INVALID_VAL) && !is_in_dev(p_cal, p_cal->p_static[p_cal->key], val_backup))
+                if ((ret != ESP_OK) ||
+                    ((val_backup != IO_KEY_CAL_INVALID_VAL) && !io_key_val_is_in_dev(cal->p_static[cal->idx], val_backup, cfg->allow_dev)))
                 {
-                    p_cal->state = IO_KEY_CAL_RECORD_NONE_AGAIN;
-                    p_cal->err_cnt += 1;
+                    cal->step = IO_KEY_CAL_RECORD_NONE_AGAIN;
+                    cal->err_cnt += 1;
                 }
                 else
                 {
-                    p_cal->state = IO_KEY_CAL_WAIT_PRESS;
+                    cal->step = IO_KEY_CAL_WAIT_PRESS;
                 }
-                state_updated = true;
+                step_updated = true;
             }
             break;
 
         // 等待按下
         case IO_KEY_CAL_WAIT_PRESS:
         case IO_KEY_CAL_WAIT_PRESS_AGAIN:
-            if (is_idle(handle) == false)
+            if (is_idle(cal) == false)
             {
-                p_cal->state = IO_KEY_CAL_WAIT_READY;
-                state_updated = true;
-                p_cal->keep_tick_cnt = 0;
+                cal->step = IO_KEY_CAL_WAIT_READY;
+                step_updated = true;
+                cal->hold_cnt = 0;
             }
             break;
 
         // 等待就绪
         case IO_KEY_CAL_WAIT_READY:
-            p_cal->keep_tick_cnt += 1; // 保持计数
-            if (is_idle(handle))       // 中途释放 -> 重按
+            cal->hold_cnt += 1; // 保持计数
+            if (is_idle(cal))   // 中途释放 -> 重按
             {
-                p_cal->state = IO_KEY_CAL_WAIT_PRESS_AGAIN;
-                p_cal->err_cnt += 1;
-                state_updated = true;
+                cal->step = IO_KEY_CAL_WAIT_PRESS_AGAIN;
+                cal->err_cnt += 1;
+                step_updated = true;
             }
-            else if (p_cal->keep_tick_cnt == IO_KEY_CAL_WAIT_READY_TICK_CNT) // 稳定 -> 记录
+            else if (cal->hold_cnt == wait_ready_cnt) // 稳定 -> 记录
             {
-                if (update_record(handle, p_cal->key)) // 成功 -> 等待释放
+                if (update_record(cal, cal->idx)) // 成功 -> 等待释放
                 {
-                    p_cal->state = IO_KEY_CAL_WAIT_RELEASE;
-                    ESP_LOGI(TAG, "cal %d raw %d none %d", p_cal->key, p_cal->p_trigger[p_cal->key], p_cal->p_static[p_cal->key]);
+                    cal->step = IO_KEY_CAL_WAIT_RELEASE;
+                    ESP_LOGI(TAG, "cal %d raw %d none %d", cal->idx, cal->p_trigger[cal->idx], cal->p_static[cal->idx]);
                 }
                 else // 失败 -> 等待释放后重按
                 {
-                    p_cal->state = IO_KEY_CAL_UPDATE_FAIL;
-                    p_cal->err_cnt += 1;
+                    cal->step = IO_KEY_CAL_UPDATE_FAIL;
+                    cal->err_cnt += 1;
                 }
-                state_updated = true;
+                step_updated = true;
             }
             break;
 
             // 等待释放
         case IO_KEY_CAL_WAIT_RELEASE:
         case IO_KEY_CAL_UPDATE_FAIL:
-            if (is_idle(handle)) // 释放
+            if (is_idle(cal)) // 释放
             {
                 // 切换下一按键
-                if (p_cal->state != IO_KEY_CAL_UPDATE_FAIL)
+                if (cal->step != IO_KEY_CAL_UPDATE_FAIL)
                 {
-                    p_cal->key += 1;
-                    p_cal->err_cnt = 0; // 重置
+                    cal->idx += 1;
+                    cal->err_cnt = 0; // 重置
                 }
                 // 状态更新
-                if (p_cal->key == p_cal->total) // 校准完毕
+                if (cal->idx == cfg->total) // 校准完毕
                 {
-                    p_cal->state = IO_KEY_CAL_DONE;
+                    cal->step = IO_KEY_CAL_DONE;
                 }
-                else if (p_cal->val_is_only) // 值唯一
+                else if (cfg->val_only) // 值唯一
                 {
-                    if (p_cal->state != IO_KEY_CAL_UPDATE_FAIL)
+                    if (cal->step != IO_KEY_CAL_UPDATE_FAIL)
                     {
-                        p_cal->p_static[p_cal->key] = p_cal->p_static[p_cal->key - 1];
+                        cal->p_static[cal->idx] = cal->p_static[cal->idx - 1];
                     }
-                    p_cal->state = IO_KEY_CAL_WAIT_PRESS;
+                    cal->step = IO_KEY_CAL_WAIT_PRESS;
                 }
                 else // 记录无按下的值
                 {
-                    p_cal->state = IO_KEY_CAL_RECORD_NONE;
+                    cal->step = IO_KEY_CAL_RECORD_NONE;
                 }
-                state_updated = true;
+                step_updated = true;
             }
             break;
 
         default:
-            ESP_LOGE(TAG, "cal state %u not cover", p_cal->state);
+            ESP_LOGE(TAG, "cal state %u not cover", cal->step);
             break;
         }
 
         // 检查错误次数
-        if (p_cal->err_cnt >= IO_KEY_CAL_ERR_CNT_MAX)
+        if (cal->err_cnt >= err_cnt_max)
         {
-            p_cal->state = IO_KEY_CAL_FAIL_DONE;
-            state_updated = true;
+            cal->step = IO_KEY_CAL_FAIL_DONE;
+            step_updated = true;
         }
 
         // 状态改变 -> 回调
-        if (state_updated)
+        if (step_updated)
         {
-            io_key_cal_cb(handle);
-            // 完成回调
-            if (p_cal->state == IO_KEY_CAL_DONE)
+            call_user_step(cal);
+            // 完成
+            if (cal->step == IO_KEY_CAL_DONE)
             {
-                if (p_cal->result_cb)
+                ESP_LOGI(TAG, "cal result cb: [i: trigger / static]");
+                for (uint8_t i = 0; i < cfg->total; i++)
                 {
-                    ESP_LOGI(TAG, "cal result cb: [i: pressed / released]");
-                    for (uint8_t i = 0; i < p_cal->total; i++)
-                    {
-                        ESP_LOGI(TAG, "%d: %d / %d", i, p_cal->p_trigger[i], p_cal->p_static[i]);
-                    }
-                    p_cal->result_cb(handle, p_cal->p_static, p_cal->p_trigger);
+                    ESP_LOGI(TAG, "%d: %d / %d", i, cal->p_trigger[i], cal->p_static[i]);
                 }
                 break;
             }
             // 出错过多退出
-            else if (p_cal->state == IO_KEY_CAL_FAIL_DONE)
+            else if (cal->step == IO_KEY_CAL_FAIL_DONE)
             {
-                DELAY_MS(SECOND_TO_MS(2));
+                vTaskDelay(pdMS_TO_TICKS(1000 * 2)); // 用户体验延时
                 break;
             }
-            state_updated = false;
+            step_updated = false;
         }
 
         // 等待通知
-        if (rtos_wait_notice_pass(&notice, IO_KEY_CAL_TICK_MS))
+        if (xTaskNotifyWait(0, ULONG_MAX, &notice, pdMS_TO_TICKS(task_loop_ms)) == pdPASS)
         {
-            ESP_LOGI(TAG, "recv notice: %lu", notice);
-            if (notice == IO_KEY_CAL_NOTICE_STOP)
+            if (notice == NOTICE_STOP)
             {
                 ESP_LOGI(TAG, "notice to stop, delect self");
                 break; // 收到通知 -> 结束
@@ -432,82 +484,85 @@ static void cal_task(void *p_param)
         }
     }
 
-    // 释放互斥锁
-    xSemaphoreGive(handle->mutex);
     // 清标记
-    xEventGroupClearBits(p_cal->event_group, IO_KEY_CAL_RUNNING_BIT);
+    set_run_state(cal, false);
     // 删除
     vTaskDelete(NULL);
+    cal->task = NULL;
+}
+
+// 获取静态值
+const uint16_t *io_key_cal_get_static_result(io_key_t handle)
+{
+    io_key_cal_t cal = cal_handle(handle);
+    return cal ? cal->p_static : NULL;
+}
+
+// 获取触发值
+const uint16_t *io_key_cal_get_trigger_result(io_key_t handle)
+{
+    io_key_cal_t cal = cal_handle(handle);
+    return cal ? cal->p_trigger : NULL;
 }
 
 // 事件调试信息
-// handle: [in] 控制句柄
-static void io_key_cal_cb(io_key_handle_t handle)
+// cal: [in] 控制句柄
+static void call_user_step(io_key_cal_t cal)
 {
-    // 参数
-    io_key_cal_t p_cal = get_cal_handle(handle);
-
     // 提示信息
     char tips[32] = {0};
-    switch (p_cal->state)
+    switch (cal->step)
     {
         // 记录无按键按下时的值
     case IO_KEY_CAL_RECORD_NONE:
         strcpy(tips, "释放所有按键 ...");
-        ESP_LOGI(TAG, "%s", tips);
         break;
 
         // 等待按下
     case IO_KEY_CAL_WAIT_PRESS:
-        sprintf(tips, "按下 Key_%u 并保持", p_cal->key);
-        ESP_LOGI(TAG, "%s", tips);
+        sprintf(tips, "按下 Key_%u 并保持", cal->idx);
         break;
 
         // 等待重按
     case IO_KEY_CAL_WAIT_PRESS_AGAIN:
-        sprintf(tips, "重按 Key_%u 并保持", p_cal->key);
-        ESP_LOGI(TAG, "%s", tips);
+        sprintf(tips, "重按 Key_%u 并保持", cal->idx);
         break;
 
     // 等待就绪
     case IO_KEY_CAL_WAIT_READY:
         strcpy(tips, "校准中, 请保持 ...");
-        ESP_LOGI(TAG, "%s", tips);
         break;
 
     // 等待释放
     case IO_KEY_CAL_WAIT_RELEASE:
         strcpy(tips, "请松开 ...");
-        ESP_LOGI(TAG, "%s", tips);
         break;
 
     // 更新失败
     case IO_KEY_CAL_UPDATE_FAIL:
         sprintf(tips, "按键错误, 请松开");
-        ESP_LOGI(TAG, "%s", tips);
         break;
 
     // 校准完毕
     case IO_KEY_CAL_DONE:
         strcpy(tips, "已校准完毕");
-        ESP_LOGI(TAG, "%s", tips);
         break;
 
     // 出错过多退出
     case IO_KEY_CAL_FAIL_DONE:
         strcpy(tips, "错误过多, 校准结束");
-        ESP_LOGI(TAG, "%s", tips);
         break;
 
     default:
         strcpy(tips, "内部错误, 请重启 ...");
-        ESP_LOGE(TAG, "cal event %u not cover", p_cal->state);
+        ESP_LOGE(TAG, "cal event %u not cover", cal->step);
         break;
     }
 
     // 回调
-    if (p_cal->cb)
+    ESP_LOGI(TAG, "%s", tips);
+    if (cal->cb)
     {
-        p_cal->cb(handle, p_cal->state, tips, p_cal->usr_data);
+        cal->cb(cal->step, tips, cal->udata);
     }
 }

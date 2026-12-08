@@ -1,3 +1,4 @@
+/** @file io_wifi.h @brief Wi-Fi STA/AP 配置、扫描、连接状态及回调接口。 */
 #ifndef _IO_WIFI_H_
 #define _IO_WIFI_H_
 

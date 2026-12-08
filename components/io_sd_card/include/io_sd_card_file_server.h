@@ -1,3 +1,4 @@
+/** @file io_sd_card_file_server.h @brief SD 卡网页文件服务器配置与生命周期接口。 */
 #ifndef _IO_SD_CARD_FILE_SERVER_H_
 #define _IO_SD_CARD_FILE_SERVER_H_
 

@@ -51,6 +51,9 @@ esp_err_t err = io_pwm_occupy(pin, &ch, &timer);   // 标记 pin/timer/channel �
 - 频率越高，分辨率越低（由 `find_suitable_duty_resolution` 自动选择）。
 - 实际配置的频率与传入频率可能存在偏差（受时钟源/分辨率限制）。
 - `io_pwm_occupy()` 只占用不配置，`speed_mode` 由通道号推导（esp32-s3 全为低速模式）。
+- 该组件没有公开的释放/反初始化接口，设计时应为引脚预留 LEDC channel/timer；不要重复初始化同一引脚或与其他 LEDC 驱动抢占资源。
+- `io_pwm_set_freq()` 返回实际配置频率，返回 0 表示失败；需按负载和目标芯片检查频率/分辨率可达范围。
+- `io_pwm_fade()` 使用 LEDC 渐变硬件能力；目标芯片的 LEDC 通道数和渐变支持可能不同。
 
 ## 依赖
 - ESP-IDF `esp_driver_ledc`（LEDC 驱动）与 `esp_hw_support`（时钟树）。

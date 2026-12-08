@@ -30,10 +30,13 @@ io_http_server_stop(server);
 - 启动成功后，需手动调用 `io_http_server_stop()` 关闭服务器。
 - 强制门户 (`captive_portal_en=true`) 依赖 `esp-captive-portal` 组件，服务器关闭后自动停止。
 - `io_http_server_recv` 返回的缓存/JSON 根节点需由调用方释放 (`free()` / `cJSON_Delete()`)。
+- `cfg->base` 会被组件用于配置服务器，强制门户模式还会设置 URI 匹配回调；启动前应提供可写的配置对象。
+- 若同时请求原始 body 与 JSON，JSON 解析失败时函数仍返回已接收字节数，应用必须检查 `root`；仅请求 JSON 时解析失败返回 -3。
+- URI handler、URI 数组及配置在注册期间应保持有效；停止服务器前处理完业务拥有的资源。
 
 ## 依赖
 - ESP-IDF `esp_http_server`、`json`（cJSON）组件。
-- `nordesems/esp-captive-portal`（强制门户，可选）。
+- `nordesems/esp-captive-portal`（构建依赖；运行时可通过配置选择是否启用强制门户）。
 
 ## 导入 (idf_component.yml)
 ```yaml
@@ -44,4 +47,4 @@ dependencies:
 ```
 
 ## 移植
-- `esp_http_server` 为 ESP-IDF 自带组件，换用其他 RTOS/芯片时需替换 HTTP 服务器实现。
+- `esp_http_server` 为 ESP-IDF 组件，换用其他 RTOS/芯片时需替换 HTTP 服务器实现、请求体接收及 JSON 适配。

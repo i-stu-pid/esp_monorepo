@@ -1,19 +1,16 @@
 idf_component_register(
     SRCS
-        "io_key.c"
         "io_key_listen.c"
         "io_key_calibration.c"
         "io_key_gpio.c"
-        "io_key_gpio_hal.c"
-        "io_key_sample.c"
-        "io_key_adc_hal.c"
-        "io_key_touch_hal.c"
+        "io_key_adc.c"
+        "io_key_touch.c"
     INCLUDE_DIRS
         "include"
     REQUIRES
         esp_common
-        io_adc
         esp_driver_gpio
         esp_driver_touch_sens
         io_sample
+        io_adc
 )

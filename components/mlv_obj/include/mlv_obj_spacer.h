@@ -1,3 +1,4 @@
+/** @file mlv_obj_spacer.h @brief LVGL 固定尺寸与弹性占位控件创建接口。 */
 #ifndef _MLV_OBJ_SPACER_H_
 #define _MLV_OBJ_SPACER_H_
 

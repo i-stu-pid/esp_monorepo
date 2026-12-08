@@ -1,3 +1,4 @@
+/** @file io_uart.h @brief UART 配置、接收回调、发送和资源释放接口。 */
 #ifndef _IO_UART_H_
 #define _IO_UART_H_
 

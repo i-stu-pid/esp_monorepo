@@ -1,3 +1,4 @@
+/** @file mlv_obj_screen.h @brief LVGL 屏幕创建及 header/body/footer 容器访问接口。 */
 #ifndef _MLV_OBJ_SCREEN_H_
 #define _MLV_OBJ_SCREEN_H_
 

@@ -1,3 +1,4 @@
+/** @file io_led.h @brief LED 亮度、工作模式和自定义时序控制接口。 */
 #ifndef _IO_LED_H_
 #define _IO_LED_H_
 

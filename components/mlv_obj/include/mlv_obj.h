@@ -1,3 +1,4 @@
+/** @file mlv_obj.h @brief LVGL 自定义控件公共头文件的聚合入口。 */
 #ifndef _MLV_OBJ_H_
 #define _MLV_OBJ_H_
 

@@ -1,3 +1,4 @@
+/** @file mlv_obj_base.h @brief LVGL 控件通用样式、字体、主题及方向接口。 */
 #ifndef _MLV_OBJ_BASE_H_
 #define _MLV_OBJ_BASE_H_
 

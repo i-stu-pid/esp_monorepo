@@ -1,3 +1,4 @@
+/** @file io_spi_master.h @brief SPI 主机/设备管理、事务发送和 DMA 回调接口。 */
 #ifndef _IO_SPI_MASTER_H_
 #define _IO_SPI_MASTER_H_
 

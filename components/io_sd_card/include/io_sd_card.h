@@ -1,3 +1,4 @@
+/** @file io_sd_card.h @brief SD/TF 卡总线、卡槽、FATFS 及卡所有权管理接口。 */
 #ifndef _IO_SD_CARD_H_
 #define _IO_SD_CARD_H_
 

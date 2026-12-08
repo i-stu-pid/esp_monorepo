@@ -1,3 +1,4 @@
+/** @file mlv_obj_label.h @brief LVGL 文本标签和图标标签创建/更新接口。 */
 #ifndef _MLV_OBJ_LABEL_H_
 #define _MLV_OBJ_LABEL_H_
 

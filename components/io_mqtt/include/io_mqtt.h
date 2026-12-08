@@ -1,3 +1,4 @@
+/** @file io_mqtt.h @brief MQTT 客户端配置、连接、发布、订阅及回调接口。 */
 #ifndef _IO_MQTT_H_
 #define _IO_MQTT_H_
 

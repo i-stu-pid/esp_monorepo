@@ -1,3 +1,4 @@
+/** @file io_sample.h @brief 多路数据采样、去极值平均及结果查询接口。 */
 #ifndef _IO_SAMPLE_H_
 #define _IO_SAMPLE_H_
 

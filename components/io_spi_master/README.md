@@ -38,6 +38,9 @@ io_spi_master_remove_slave(dev);
 - 主机初始化幂等: 若总线已被其他驱动初始化, 则复用该总线
 - 发送/接收缓冲区需为 DMA 可访问内存 (内部 RAM), 否则可能传输失败/数据损坏
 - 队列传输完成回调在中断上下文执行, 需使用 ISR 安全操作 (如 xSemaphoreGiveFromISR)
+- `io_spi_send()` 的 `is_large_data=true` 使用队列传输；需要等待完成时调用 `io_spi_wait_done()`，否则不要在传输完成前复用/修改 DMA buffer。
+- 单次传输大小受内部事务池与最大传输字节数限制（当前实现上限 4 KiB）；长数据应分块发送。
+- `io_spi_master_host_init()` 对已初始化总线进行复用，不会替其他驱动重新配置现有 SCLK/MISO/MOSI；确保共享总线的 pin 配置一致。
 
 ## 依赖
 - ESP-IDF `esp_driver_spi`、`esp_driver_gpio` 组件。

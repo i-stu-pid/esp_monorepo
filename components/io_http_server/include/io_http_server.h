@@ -1,3 +1,4 @@
+/** @file io_http_server.h @brief HTTP 服务器生命周期、URI 注册及请求体读取接口。 */
 #ifndef _IO_HTTP_SERVER_H_
 #define _IO_HTTP_SERVER_H_
 

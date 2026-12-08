@@ -1,3 +1,4 @@
+/** @file mlv_obj_container.h @brief LVGL Flex 容器创建及对齐配置接口。 */
 #ifndef _MLV_OBJ_CONTAINER_H_
 #define _MLV_OBJ_CONTAINER_H_
 

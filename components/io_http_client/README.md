@@ -22,6 +22,9 @@ cJSON_Delete(root);
 - `p_buffer` / `p_root` 传 NULL 表示不需要该输出，传非 NULL 时需自行调用 `free()` / `cJSON_Delete()` 释放。
 - 返回值 >0 为 HTTP 状态码，由调用方判断是否 2xx；<0 为获取失败（-1 连接失败 / -2 内存不足 / -3 读取失败 / -4 JSON 解析失败）。
 - `io_http_client_open` 成功后需调用 `io_http_client_close` 释放资源（失败时内部已释放）。
+- 当同时请求原始响应体和 JSON 时，JSON 解析失败不会丢弃原始响应，仍应释放已返回的 buffer 并检查 `root` 是否为 NULL；仅请求 JSON 时解析失败返回 -4。
+- `io_http_client_recv()` 读取整个响应体到 RAM，服务端响应大小应受控；大文件/流式内容应使用 `io_http_client_open()` 并自行分段读取。
+- HTTP 状态码（例如 404/500）属于正常完成的 HTTP 响应，函数仍返回该状态码；调用方需自行处理业务错误。
 
 ## 依赖
 - ESP-IDF `esp_http_client`、`json`（cJSON）组件。
@@ -36,4 +39,4 @@ dependencies:
 ```
 
 ## 移植
-- 根据网络环境配置 url；支持 http/https（https 需配置证书）。
+- 根据网络环境配置 URL、请求方法、认证、超时及 HTTPS 证书；联网前先初始化并连接网络。

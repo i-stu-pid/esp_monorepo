@@ -1,3 +1,4 @@
+/** @file io_wifi_priv.h @brief Wi-Fi 子模块间共享的私有状态与函数声明。 */
 #ifndef _IO_WIFI_PRIV_H_
 #define _IO_WIFI_PRIV_H_
 

@@ -1,3 +1,4 @@
+/** @file esp_touch_channel_pin.h @brief ESP32 系列触摸通道与 GPIO 引脚映射宏。 */
 #ifndef _ESP_TOUCH_CHANNEL_PIN_H_
 #define _ESP_TOUCH_CHANNEL_PIN_H_
 
@@ -6,12 +7,12 @@
 
 //------------------------------------引用------------------------------------
 #include <stdint.h>
-#include "driver/touch_sens.h"
 
 //------------------------------------宏定义------------------------------------
 
 //------------------------------------枚举------------------------------------
 #ifndef TOUCH_0_PIN
+
 #ifdef CONFIG_IDF_TARGET_ESP32
 // 触摸传感器 (v1)
 #define TOUCH_0_PIN (4)
@@ -44,6 +45,7 @@
 #define TOUCH_13_PIN (13)
 #define TOUCH_14_PIN (14)
 #endif // CONFIG_IDF_TARGET_ESP32S3
+
 #endif // TOUCH_0_PIN
 
 //------------------------------------结构体------------------------------------

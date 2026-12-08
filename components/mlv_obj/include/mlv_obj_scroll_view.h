@@ -1,3 +1,4 @@
+/** @file mlv_obj_scroll_view.h @brief LVGL 控件聚焦、可见性检查及滚动辅助接口。 */
 #ifndef _MLV_OBJ_SCROLL_VIEW_H_
 #define _MLV_OBJ_SCROLL_VIEW_H_
 

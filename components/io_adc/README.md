@@ -21,7 +21,7 @@ uint16_t vol = io_adc_raw_to_vol(ADC_PIN, raw);     // 原始值转电压 (mv)
 - 所有通道统一位宽和衰减（衰减只增不减）；若某次 `io_adc_init()` 传入更大的 `max_vol_mv`，会自动调大衰减并重配已配置通道。
 
 ## 依赖
-- ESP-IDF `esp_adc` 驱动（oneshot + calibration），需 ESP-IDF >= 5.0。
+- ESP-IDF `esp_adc` 驱动（oneshot + calibration）；组件 manifest 声明 ESP-IDF >= 5.4。
 - 无其他项目内部依赖，可直接作为独立组件导入。
 
 ## 配置 (Kconfig)
@@ -40,3 +40,5 @@ dependencies:
 ## 移植
 - 更换芯片/引脚时，确认 adc 单元与通道映射关系，保持使用单元1。
 - 不同通道需要测量的最大电压不同时，在各通道 `io_adc_init()` 时分别传入对应的 `max_vol_mv`。
+- 应在读取前对每个目标引脚调用 `io_adc_init()`，并检查初始化/采样错误；`io_adc_raw_to_vol()` 在转换失败时返回 `IO_ADC_INVALID_VAL`。
+- 组件会为 ADC 通道共享配置位宽和衰减，系统中其他代码若直接配置 ADC1，需避免与本组件冲突；Wi-Fi 同时运行时不要改用 ADC2。

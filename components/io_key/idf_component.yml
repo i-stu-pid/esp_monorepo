@@ -1,3 +1,6 @@
+version: "1.0.1"
+description: "Universal button driver. Supporting buttons for GPIO, ADC voltage division, and touch channels, and supporting listening and calibration functions."
+url: "https://github.com/i-stu-pid/esp_monorepo.git"
 dependencies:
   io_adc:
     git: ssh://git@github.com/i-stu-pid/esp_monorepo.git

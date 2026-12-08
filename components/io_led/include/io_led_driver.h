@@ -1,3 +1,4 @@
+/** @file io_led_driver.h @brief LED PWM 底层开关、亮度和渐变驱动接口。 */
 #ifndef _IO_LED_DRIVER_H_
 #define _IO_LED_DRIVER_H_
 

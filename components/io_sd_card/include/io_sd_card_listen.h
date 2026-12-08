@@ -1,3 +1,4 @@
+/** @file io_sd_card_listen.h @brief SD 卡插拔状态监听、事件回调及任务控制接口。 */
 #ifndef _SD_CARD_LISTEN_H_
 #define _SD_CARD_LISTEN_H_
 
