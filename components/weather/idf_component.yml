@@ -1,0 +1,11 @@
+version: "1.0.0"
+description: "实时天气组件（高德/心知/和风，统一 weather_info_t）"
+url: "https://github.com/i-stu-pid/esp_monorepo.git"
+dependencies:
+  idf: ">=5.4"
+  espressif/cjson:
+    version: "^1.7.19"
+  io_http_client:
+    git: ssh://git@github.com/i-stu-pid/esp_monorepo.git
+    path: components/io_http_client
+    version: main

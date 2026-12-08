@@ -1,0 +1,12 @@
+idf_component_register(
+    SRCS
+        "weather_common.c"
+        "weather_gaode.c"
+        "weather_xinzhi.c"
+        "weather_hefeng.c"
+    INCLUDE_DIRS
+        "include"
+    REQUIRES
+        io_http_client
+        espressif__cjson
+)
