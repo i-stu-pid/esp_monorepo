@@ -144,7 +144,12 @@ static uint16_t *create_val_array(uint16_t size)
 {
     uint16_t *arr = (uint16_t *)malloc(size);
     if (arr)
-        memset(arr, IO_KEY_CAL_INVALID_VAL, size);
+    {
+        for (uint16_t i = 0; i < (size / sizeof(uint16_t)); i++)
+        {
+            arr[i] = IO_KEY_CAL_INVALID_VAL;
+        }
+    }
     return arr;
 }
 
@@ -176,7 +181,7 @@ void io_key_cal_deinit(io_key_t handle)
             cal->p_trigger = NULL;
         }
         free(cal);
-        cal = NULL;
+        handle->cal = NULL; // 清空句柄, 防止悬空
     }
 }
 
@@ -486,9 +491,9 @@ static void task_process(void *param)
 
     // 清标记
     set_run_state(cal, false);
-    // 删除
-    vTaskDelete(NULL);
+    // 删除 (先置空句柄, 再删除自身, 防止二次 start 读到悬空句柄)
     cal->task = NULL;
+    vTaskDelete(NULL);
 }
 
 // 获取静态值

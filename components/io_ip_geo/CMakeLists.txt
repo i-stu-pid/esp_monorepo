@@ -1,0 +1,9 @@
+idf_component_register(
+    SRCS
+        "io_ip_geo.c"
+    INCLUDE_DIRS
+        "include"
+    REQUIRES
+        io_http_client
+        espressif__cjson
+)

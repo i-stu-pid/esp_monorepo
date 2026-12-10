@@ -33,10 +33,8 @@ typedef enum
 typedef enum
 {
     IO_KEY_WAIT_PRESS = IO_KEY_EVENT_TOTAL, // 等待按下
-    IO_KEY_CLICK_DONE,                      // 单击/连击完成
-    IO_KEY_WAIT_READY,                      // 等待就绪
     IO_KEY_WAIT_RELEASE,                    // 等待释放
-    IO_KEY_IDLE,                            // 空闲 (无事件触发)
+    IO_KEY_CLICK_DONE,                      // 单击/连击完成
 } state_e;
 
 // 事件
@@ -93,6 +91,7 @@ static const char *TAG = "io_key_lis";
 static void reset_state(io_key_listen_t listen);
 static esp_err_t set_run_state(io_key_listen_t listen, bool start);
 static esp_err_t run_ctrl(io_key_listen_t listen, bool start, bool wait_done);
+static void call_user(io_key_listen_t listen, uint8_t event);
 static void task_process(void *p_param);
 static void wait_pressed_handle(io_key_listen_t listen);
 static void pressed_handle(io_key_listen_t listen);
@@ -190,7 +189,7 @@ void io_key_listen_deinit(io_key_t handle)
             listen->eg = NULL;
         }
         free(listen);
-        listen = NULL;
+        handle->listen = NULL; // 清空句柄, 防止悬空
     }
 }
 
@@ -304,6 +303,8 @@ esp_err_t io_key_listen_register(io_key_t handle, io_key_listen_event_e event, i
     io_key_listen_t listen = listen_handle(handle);
     if (!listen)
         return ESP_ERR_INVALID_ARG;
+    if (event >= IO_KEY_EVENT_TOTAL)
+        return ESP_ERR_INVALID_ARG;
     ESP_LOGI(TAG, "reg %d", event);
     io_key_listen_cb_t *cb = &(listen->cb[event]);
     cb->func = func;
@@ -314,14 +315,36 @@ esp_err_t io_key_listen_register(io_key_t handle, io_key_listen_event_e event, i
 // 事件回调
 // listen: [in] 控制句柄
 // event: [in] 触发的事件
-static void call_user(io_key_listen_t listen, io_key_listen_event_e event)
+static void call_user(io_key_listen_t listen, uint8_t event)
 {
     ESP_LOGD(TAG, "e %d, k %d, c %u, h %u", event, listen->idx, listen->click_cnt, listen->hold_cnt);
 
+    // 区分
+    if (event == IO_KEY_CLICK_DONE)
+    {
+        switch (listen->click_cnt)
+        {
+        case 1:
+            event = IO_KEY_SINGLE_CLICK;
+            break;
+        case 2:
+            event = IO_KEY_DOUBLE_CLICK;
+            break;
+        default:
+            event = IO_KEY_COMBO_CLICK;
+            break;
+        }
+    }
+    // 边界
+    else if (event >= IO_KEY_EVENT_TOTAL)
+    {
+        return;
+    }
+
+    // 回调
     io_key_listen_cb_t *cb = &(listen->cb[event]);
     if (!cb->func)
         return;
-
     ESP_LOGI(TAG, "cb %d", event);
     io_key_lisent_edata_t edata = {
         .event = event,
@@ -394,7 +417,7 @@ static void wait_pressed_handle(io_key_listen_t listen)
 {
     // 按下
     int8_t idx = listen->get_press_idx(listen->usr_data);
-    if (idx > 0)
+    if (idx >= 0)
     {
         listen->state = IO_KEY_PRESS;
         listen->temp_idx = idx;
@@ -479,7 +502,7 @@ static void release_handle(io_key_listen_t listen)
     listen->wait_next_cnt = 0;
     // 回调
     call_user(listen, IO_KEY_RELEASE);
-    // 短按计数
+    // 短按计数 (已触发长按, 直接清零)
     listen->click_cnt = (listen->hold_cnt >= listen->hold_cnt_min) ? (0) : (listen->click_cnt + 1);
     // 等待按下
     listen->state = (listen->click_cnt == listen->combo_max) ? IO_KEY_CLICK_DONE : IO_KEY_WAIT_PRESS;

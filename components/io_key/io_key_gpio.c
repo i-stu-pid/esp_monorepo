@@ -50,7 +50,18 @@ io_key_t io_key_gpio_init(const io_key_gpio_cfg_t *cfg)
         io_key_gpio_deinit(handle);
         return NULL;
     }
-    memcpy(&(handle->base), cfg, sizeof(io_key_gpio_cfg_t));
+    memcpy(handle->base, cfg, sizeof(io_key_gpio_cfg_t));
+
+    // 深拷贝按键数组 (避免调用方栈变量失效后 items 悬空)
+    io_key_gpio_cfg_t *base_cfg = (io_key_gpio_cfg_t *)handle->base;
+    base_cfg->items = (io_key_gpio_item_t *)malloc(sizeof(io_key_gpio_item_t) * cfg->total);
+    if (!base_cfg->items)
+    {
+        ESP_LOGE(TAG, "malloc fail");
+        io_key_gpio_deinit(handle);
+        return NULL;
+    }
+    memcpy(base_cfg->items, cfg->items, sizeof(io_key_gpio_item_t) * cfg->total);
 
     // 底层
     if (hal_init(cfg) != ESP_OK)
@@ -81,6 +92,12 @@ void io_key_gpio_deinit(io_key_t handle)
         io_key_listen_deinit(handle);
         if (handle->base)
         {
+            io_key_gpio_cfg_t *base_cfg = (io_key_gpio_cfg_t *)handle->base;
+            if (base_cfg->items)
+            {
+                free(base_cfg->items);
+                base_cfg->items = NULL;
+            }
             free(handle->base);
             handle->base = NULL;
         }
@@ -119,6 +136,7 @@ static esp_err_t hal_init(const io_key_gpio_cfg_t *cfg)
         io_cfg.pull_down_en = item->level ? GPIO_PULLDOWN_ENABLE : GPIO_PULLDOWN_DISABLE; // 下拉
         io_cfg.intr_type = GPIO_INTR_DISABLE;                                             // 中断
         ret = gpio_config(&io_cfg);
+        if (ret != ESP_OK)
         {
             ESP_LOGE(TAG, "io cfg fail (%s)", esp_err_to_name(ret));
             return ret;

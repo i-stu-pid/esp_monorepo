@@ -27,6 +27,7 @@
 //------------------------------------枚举------------------------------------
 
 //------------------------------------结构体------------------------------------
+// 配置
 typedef struct
 {
     httpd_config_t httpd;      // 服务器配置
@@ -40,7 +41,7 @@ typedef struct
 //------------------------------------函数------------------------------------
 #define IO_SD_CARD_FILE_SERVER_CFG_DEFAULT() {                \
     .is_cfg = true,                                           \
-    .captive_portal_en = true,                                \
+    .captive_portal_en = false,                               \
     .httpd = {                                                \
         .task_priority = tskIDLE_PRIORITY + 5,                \
         .stack_size = 8196,                                   \

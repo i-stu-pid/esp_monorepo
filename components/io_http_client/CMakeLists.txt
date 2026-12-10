@@ -6,4 +6,6 @@ idf_component_register(
     REQUIRES
         esp_http_client
         espressif__cjson
+        mbedtls
+        zlib
 )
