@@ -211,7 +211,7 @@ int io_http_client_recv(esp_http_client_config_t *cfg, char **p_buffer, cJSON **
         read_len += r;
     }
     int code = esp_http_client_get_status_code(client); // 状态码
-    bool is_gzip = ctx.is_gzip;                        // 事件回调捕获的 gzip 标志
+    bool is_gzip = ctx.is_gzip;                         // 事件回调捕获的 gzip 标志
     io_http_client_close(client);                       // 关闭连接
     buffer[read_len] = '\0';
 
@@ -254,6 +254,14 @@ int io_http_client_recv(esp_http_client_config_t *cfg, char **p_buffer, cJSON **
         if (!(*p_root))
         {
             ESP_LOGE(TAG, "parse json fail");
+        }
+        else
+        {
+#ifdef CONIFG_IO_HTTP_CLIENT_DEBUG_PRINT_JSON
+            char *json_str = cJSON_PrintUnformatted(root);
+            ESP_LOGI(TAG, "%s", json_str);
+            cJSON_free(json_str);
+#endif // CONIFG_IO_HTTP_CLIENT_DEBUG_PRINT_JSON
         }
     }
 

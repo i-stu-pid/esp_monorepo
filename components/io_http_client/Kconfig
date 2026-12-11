@@ -1,0 +1,7 @@
+# 客户端配置
+
+menu "IO Http Client Configuration"
+    config IO_HTTP_CLIENT_DEBUG_PRINT_JSON
+        bool "json解析成功后, 打印json字串"
+        default n
+endmenu
