@@ -1,0 +1,5 @@
+version: "1.0.0"
+description: "答案之书组件, 支持索引/随机获取"
+url: "https://github.com/i-stu-pid/esp_monorepo.git"
+dependencies:
+  idf: ">=5.4"
